@@ -27,7 +27,7 @@
 <meta property="og:description" content="十、常见或经典内容解读 10.1 可视化神经机器翻译模型 可视化神经机器翻译模型，就是在讲述与分析“带注意力机制的Seq2Seq模型原理”。 10.1.1 什么是seq2seq模型 Seq2Seq（Sequence-to-Sequence，序列到序列） 是深度学习中处理“输入一个序列，输出另一个序列”任务的核心架构。拥有此构架的模型称为seq2seq模型，常用来完成机器翻译任务、文本摘要任务、文本">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-10-21T02:45:56.000Z">
-<meta property="article:modified_time" content="2026-11-20T15:11:26.500Z">
+<meta property="article:modified_time" content="2026-11-22T14:39:39.960Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="PyTorch">
 <meta name="twitter:card" content="summary_large_image">
@@ -247,7 +247,7 @@
         
         
         
-          231 分钟
+          233 分钟
         
       </span>
     
@@ -2007,7 +2007,13 @@ Encoder 输出的 K、V。</p>
 Token 序列。模型并不会在纯文本场景中先为用户消息建立一个独立 Encoder
 表示、再让助手消息通过 Cross-Attention 读取它；角色差异由特殊
 Token、分隔符、位置以及训练样本格式表达。</p>
-<p>还应区分“纯文本基础模型”与“多模态或检索增强系统”。若模型需要理解图像、音频等非文本输入，工程上常会额外使用视觉/音频编码器与投影模块，再把得到的表示接入语言模型；检索增强生成系统也可能在模型外先检索文档并把结果拼入提示词。这些扩展不改变其文本语言骨干可以是
+<p>还应区分“纯文本基础模型”与“多模态或检索增强系统”。若模型需要理解图像、音频等非文本输入，工程上常会额外使用视觉/音频编码器与投影模块，再把得到的表示接入语言模型。这里的“语言模型”特指原本的<strong>纯文本语言模型骨干</strong>：通常是以
+Decoder-only 为核心、根据已有上下文预测下一个文本 Token
+的网络。视觉/音频编码器先从图像或音频中提取特征，投影模块再将特征转换为与语言模型隐藏维度兼容的向量；这些向量可作为视觉/音频
+Token 表示，与文本 Token 的表示一起交给语言模型骨干处理。</p>
+<p>因此，文本语言模型骨干的基本职责仍是建模和生成文本；但“视觉/音频编码器
++ 投影模块 +
+文本语言模型骨干”组成的完整系统，能够接收非文本输入，应称为<strong>多模态语言模型</strong>，而不再是纯文本语言模型。类似地，检索增强生成系统也可能在模型外先检索文档并把结果拼入提示词。这些扩展不改变其文本语言骨干可以是
 Decoder-only 的事实，但系统整体已不再是“只有一个纯文本 Decoder-only
 堆栈”的简单形式。</p>
 <p>所以，“Qwen/GPT/Llama 都是 Decoder-only
