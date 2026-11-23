@@ -27,7 +27,7 @@
 <meta property="og:description" content="十、常见或经典内容解读 10.1 可视化神经机器翻译模型 可视化神经机器翻译模型，就是在讲述与分析“带注意力机制的Seq2Seq模型原理”。 10.1.1 什么是seq2seq模型 Seq2Seq（Sequence-to-Sequence，序列到序列） 是深度学习中处理“输入一个序列，输出另一个序列”任务的核心架构。拥有此构架的模型称为seq2seq模型，常用来完成机器翻译任务、文本摘要任务、文本">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-10-21T02:45:56.000Z">
-<meta property="article:modified_time" content="2026-11-22T14:39:39.960Z">
+<meta property="article:modified_time" content="2026-11-23T12:54:24.560Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="PyTorch">
 <meta name="twitter:card" content="summary_large_image">
@@ -236,7 +236,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          28k 字
+          30k 字
         
       </span>
     
@@ -247,7 +247,7 @@
         
         
         
-          233 分钟
+          249 分钟
         
       </span>
     
@@ -1387,7 +1387,7 @@ Learning</a>），通俗地说就是“我们还需要使用没有参与训练�
 <p>我们在上图中还可以看到：即使某个词元在当前时间步不太可能被输出，它一般也会获得很小但大于0的概率值。这是
 Softmax 的一个有用特性，它使得损失函数（如交叉熵损失）能够根据不同
 词元的预测概率产生梯度，帮助模型调整参数、有助于模型训练。</p>
-<p>最后，我们来看看模型是如何根据Softmax操作输出的概率分布来确定输出给用户的最终词元的策略。</p>
+<p>最后，我们来看看模型根据Softmax操作输出的概率分布来确定下一个词元的策略。</p>
 <p>首先，我们要知道： Greedy Decoding（贪心解码）、 Beam
 Search（集束搜索）与 Sampling（采样解码） 是 Transformer
 自回归推理中几种经典且常用的解码策略。前两者都是“根据 Softmax
@@ -2039,16 +2039,65 @@ modeling（因果语言建模）</strong>。它不是一次直接预测整段后
 <p><span class="math display">\[
 p(x_1,x_2,\ldots,x_T)=\prod_{t=1}^{T}p(x_t\mid x_1,x_2,\ldots,x_{t-1})
 \]</span></p>
-<p>其中 <span class="math inline">\(x_t\)</span> 是第 <span
-class="math inline">\(t\)</span> 个词元；当 <span
-class="math inline">\(t=1\)</span>
-时，模型通常以起始符号（BOS）或给定提示词作为条件。训练阶段让模型在大量文本上反复完成这件事，模型便会学习词元之间的统计规律、语言结构和训练数据中蕴含的各种模式。</p>
+<p>这个公式表达的是<strong>概率的链式法则</strong>：一整段 Token
+序列同时出现的概率，可以拆为从左到右依次生成每个 Token
+的条件概率之乘积。其中：</p>
+<ul>
+<li><span
+class="math inline">\(p(x_1,x_2,\ldots,x_T)\)</span>：模型为整条 Token
+序列 <span class="math inline">\((x_1,x_2,\ldots,x_T)\)</span>
+赋予的联合概率；可以理解为“完整生成这条序列”的总体可能性。</li>
+<li><span class="math inline">\(x_t\)</span>：序列中第 <span
+class="math inline">\(t\)</span> 个 Token；<span
+class="math inline">\(T\)</span> 是该序列的 Token 总数。</li>
+<li><span class="math inline">\(p(x_t\mid
+x_1,x_2,\ldots,x_{t-1})\)</span>：在已经看到前缀 <span
+class="math inline">\((x_1,\ldots,x_{t-1})\)</span> 的条件下，下一个
+Token 恰好为 <span class="math inline">\(x_t\)</span> 的概率。</li>
+<li><span class="math inline">\(\prod_{t=1}^{T}\)</span>：表示将 <span
+class="math inline">\(t=1\)</span> 到 <span
+class="math inline">\(t=T\)</span> 的所有条件概率相乘。</li>
+</ul>
+<p>例如，对 4 个 Token 的序列 <span
+class="math inline">\((x_1,x_2,x_3,x_4)\)</span>，上式可展开为：</p>
+<p><span class="math display">\[
+\begin{aligned}
+p(x_1,x_2,x_3,x_4)
+&amp;=p(x_1)\\
+&amp;\quad\times p(x_2\mid x_1)\\
+&amp;\quad\times p(x_3\mid x_1,x_2)\\
+&amp;\quad\times p(x_4\mid x_1,x_2,x_3)
+\end{aligned}
+\]</span> 其中，<span
+class="math inline">\(p(x_1)\)</span>等价于以（BOS）为条件的 <span
+class="math inline">\(p(x_1\mid BOS)\)</span>（采用起始标记时）。</p>
+<p>也就是说，模型不是一次直接选出整段后续文本，而是每次只给“下一个
+Token”提供一个词表上的概率分布。先根据已有前缀计算并选择 <span
+class="math inline">\(x_1\)</span>，再将 <span
+class="math inline">\(x_1\)</span> 作为前缀的一部分去计算 <span
+class="math inline">\(x_2\)</span>，如此反复。在实际语言模型中，第一个待预测
+Token 通常也有条件：可以将公式中的 <span
+class="math inline">\(p(x_1)\)</span> 理解为 <span
+class="math inline">\(p(x_1\mid
+\text{BOS})\)</span>，即给定起始符号（BOS）后预测第一个
+Token；在根据提示词生成时，则是给定整个提示词前缀后预测第一个新
+Token。</p>
+<p>训练阶段，完整训练文本已经给出。模型在一次前向传播中，借助因果 Mask
+限制位置 <span class="math inline">\(t\)</span>
+只能利用其前缀信息，从而并行计算序列各位置预测真实下一个 Token
+的条件概率。对于每个有效位置（这里使用有效位置，而不是直接使用位置，是为了排除
+Padding
+位置），模型都会输出一个覆盖整个词表的概率分布；该位置的真实下一个 Token
+是监督标签，它对应此概率分布中的一个分量。训练时使用损失函数（通常是交叉熵）衡量预测分布与这些标签的差异，并通过反向传播更新模型参数，使模型倾向于提高<strong>各有效位置</strong>上真实下一个
+Token 对应分量的预测概率。推理阶段未来 Token
+尚不存在，只能先选择当前步的一个
+Token，再把它追加到前缀中，逐步完成上述连乘对应的生成过程。训练阶段让模型在大量文本上反复完成这件事，模型便会学习词元之间的统计规律、语言结构和训练数据中蕴含的各种模式。</p>
 <h3 id="next-token-prediction">10.4.1 Next-token prediction</h3>
 <p>假设一条文本经过分词后得到：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">[BOS, 我, 喜欢, 学习, EOS]<br></code></pre></td></tr></table></figure>
 <p>其中 <code>BOS</code> 是起始符号，<code>EOS</code>
 是结束符号。可以把一次 next-token prediction 训练样本理解为：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">模型输入： [BOS, 我,   喜欢, 学习]<br>监督标签： [我,   喜欢, 学习, EOS]<br>             ↑      ↑      ↑     ↑<br>          预测第 1 个词元……直到预测结束符号<br></code></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">模型输入： [BOS, 我,   喜欢, 学习]<br>监督标签： [我,   喜欢, 学习, EOS]<br>          ↑      ↑      ↑     ↑<br>          预测第 1 个词元……直到预测结束符号<br></code></pre></td></tr></table></figure>
 <p>模型在输入的每个位置都输出一个长度为 <code>vocab_size</code> 的
 logits 向量。比如看到 <code>[BOS, 我]</code> 后，模型在当前位置的 logits
 会给“喜欢”“吃”“是”等整个词表中的候选词元分别打分；Softmax
@@ -2061,14 +2110,73 @@ class="math inline">\(t\)</span> 的输出用于预测原序列位置 <span
 class="math inline">\(t+1\)</span> 的词元。这就是常说的
 <strong>标签右移（shift labels）</strong>。若模型输出 logits 的形状为
 <code>(B, T, V)</code>，标签形状为 <code>(B, T)</code>，其中
-<code>V=vocab_size</code>，则第 <code>b</code> 条序列第 <code>t</code>
-个位置的损失为：</p>
+<code>V=vocab_size</code>。</p>
+<ul>
+<li><p><code>logits</code> 的形状为 <code>(B, T, V)</code>：</p>
+<ul>
+<li><code>B</code>：一个 batch 中的序列数量；</li>
+<li><code>T</code>：每条序列的 Token 数（通常是 Padding
+后的统一长度）；</li>
+<li><code>V</code>：词表大小。</li>
+</ul>
+<p>即模型会对 batch 中每条序列的每个位置，都输出一个长度为
+<code>V</code> 的 logits 向量，表示“该位置预测下一个 Token
+时，词表中每个候选 Token 的分数”。</p>
+<p>例如 <code>logits[b, t, :]</code> 的形状是 <code>(V,)</code>；其中第
+<code>v</code> 个值 <code>logits[b, t, v]</code>，是第 <code>b</code>
+条序列位置 <code>t</code> 对词表 ID 为 <code>v</code> 的 Token
+作为<strong>下一个 Token</strong>的预测分数。</p></li>
+<li><p><code>labels</code> 的形状为 <code>(B, T)</code>：
+每个位置只需记录一个正确答案 Token 的 ID，所以不需要词表维度
+<code>V</code>。<code>labels[b, t]</code> 是第 <code>b</code> 条序列位置
+<code>t</code> 需要预测的真实下一个 Token ID。</p></li>
+</ul>
+<p>例如若 <code>V=50000</code>，则某个位置的
+<code>logits[b, t, :]</code> 有 50000 个候选分数；而
+<code>labels[b, t]=1234</code> 表示其中词表 ID 为 1234 的 Token
+才是该位置的正确答案（即词表 ID 为 1234 的 Token
+是第<code>b</code>条序列位置<code>t</code>处的真实下一个 Token ）。</p>
+<p>则第 <code>b</code> 条序列第 <code>t</code> 个位置的损失为：</p>
 <p><span class="math display">\[
 \ell_{b,t}=-\log\frac{\exp(z_{b,t,y_{b,t}})}{\sum_{v=1}^{V}\exp(z_{b,t,v})}
 \]</span></p>
 <p>其中，<span class="math inline">\(z_{b,t,v}\)</span> 是该位置对词表第
-<span class="math inline">\(v\)</span> 个词元的 logit，<span
-class="math inline">\(y_{b,t}\)</span> 是正确的下一个词元 ID。对 batch
+<span class="math inline">\(v\)</span> 个词元的 logit；<span
+class="math inline">\(y_{b,t}\)</span> 是正确的下一个词元 ID，那么 <span
+class="math inline">\(z_{b,t,y_{b,t}}\)</span> 表示第 <code>b</code>
+条序列位置 <code>t</code> 的 logits 向量中，索引为正确标签
+<code>y_&#123;b,t&#125;</code> 的那个分量，也就是模型对“真实下一个
+Token”给出的未归一化分数（logit）。</p>
+<p>上式中的分式就是对该位置长度为 <code>V</code> 的 logits 向量执行
+Softmax 后，<strong>正确下一个 Token 所对应的概率</strong>：</p>
+<p><span class="math display">\[
+\frac{\exp(z_{b,t,y_{b,t}})}{\sum_{v=1}^{V}\exp(z_{b,t,v})}
+=p(y_{b,t}\mid x_{b,\leq t})
+\]</span></p>
+<p>分子是正确目标 Token 的 logit 经指数变换后的值；分母是词表中所有候选
+Token 的 logit 经指数变换后的总和。二者相除后，得到的是正确目标 Token
+在整个预测概率分布中的概率。（Softmax 前的 logits
+只是未归一化分数，并不是概率分布；Softmax 后词表中全部候选 Token
+的概率之和为 1。</p>
+<p>对于上述公式，等号右侧部分的相关解释说明如下：</p>
+<ul>
+<li><span class="math inline">\(x_{b,\leq t}\)</span>
+表示第b条序列，从位置1到位置t的输入前缀，即 <span
+class="math inline">\(x_{b,\leq
+t}=(x_{b,1},x_{b,2},\ldots,x_{b,t})\)</span></li>
+<li>而 <span class="math inline">\(y_{b,t}\)</span> 是正确的下一个词元
+ID</li>
+<li>因此合起来后知道，<span class="math inline">\(p(y_{b,t}\mid
+x_{b,\leq t})\)</span>
+是第b条序列中，已经知道从位置1到位置t的输入前缀时，模型预测到正确下一个词元的概率。</li>
+</ul>
+<p>单个位置的损失是该正确概率的负对数：<span
+class="math inline">\(\ell_{b,t}=-\log p(y_{b,t}\mid x_{b,\leq
+t})\)</span>。正确目标 Token 的预测概率越大、越接近 1，<span
+class="math inline">\(\log p(y_{b,t}\mid x_{b,\leq t})\)</span> 越接近
+0，负对数损失也越小、越接近 0；反之，正确目标 Token
+的预测概率越小，损失越大。因此，最小化交叉熵损失会促使模型提高正确下一个
+Token 的预测概率。对 batch
 内全部非填充位置的损失取平均，就得到训练时常用的交叉熵损失：</p>
 <p><span class="math display">\[
 \mathcal{L}=-\frac{1}{M}\sum_{b,t}\log p(y_{b,t}\mid x_{b,\leq t})
@@ -2083,17 +2191,21 @@ Padding。不同框架对“右移”放在哪里的实现细节不同：有些�
 <p>下面用 PyTorch 的 <code>F.cross_entropy</code>
 展示显式右移的形状关系。示例中的 <code>logits</code>
 用随机数代替真实模型输出，目的只是说明损失的输入与标签如何对齐：</p>
-<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">import</span> torch<br><span class="hljs-keyword">import</span> torch.nn.functional <span class="hljs-keyword">as</span> F<br><br>vocab_size = <span class="hljs-number">10</span><br>pad_id = <span class="hljs-number">0</span><br><br><span class="hljs-comment"># 每行是一条已补齐的序列；1 可看作 BOS，2 可看作 EOS，0 是 Padding。</span><br>input_ids = torch.tensor([<br>    [<span class="hljs-number">1</span>, <span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">2</span>],<br>    [<span class="hljs-number">1</span>, <span class="hljs-number">7</span>, <span class="hljs-number">2</span>, <span class="hljs-number">0</span>],<br>])<br><br><span class="hljs-comment"># 第 t 个位置的 logits 要预测下一个 token，因此标签向左移动一位。</span><br><span class="hljs-comment"># -100 表示 Padding 对应的目标不参与交叉熵计算。</span><br>labels = torch.tensor([<br>    [<span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">2</span>, -<span class="hljs-number">100</span>],<br>    [<span class="hljs-number">7</span>, <span class="hljs-number">2</span>, -<span class="hljs-number">100</span>, -<span class="hljs-number">100</span>],<br>])<br><br><span class="hljs-comment"># 实际代码中这里应为 model(input_ids) 的输出，形状是 (B=2, T=4, V=10)。</span><br>logits = torch.randn(<span class="hljs-number">2</span>, <span class="hljs-number">4</span>, vocab_size, requires_grad=<span class="hljs-literal">True</span>)<br><br><span class="hljs-comment"># F.cross_entropy 需要类别维度 V 位于第 2 维，标签形状与其余维度 (B, T) 对齐。</span><br>loss = F.cross_entropy(logits.transpose(<span class="hljs-number">1</span>, <span class="hljs-number">2</span>), labels, ignore_index=-<span class="hljs-number">100</span>)<br><span class="hljs-built_in">print</span>(loss)<br></code></pre></td></tr></table></figure>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br><span class="line">50</span><br><span class="line">51</span><br><span class="line">52</span><br><span class="line">53</span><br><span class="line">54</span><br><span class="line">55</span><br><span class="line">56</span><br><span class="line">57</span><br><span class="line">58</span><br><span class="line">59</span><br><span class="line">60</span><br><span class="line">61</span><br><span class="line">62</span><br><span class="line">63</span><br><span class="line">64</span><br><span class="line">65</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-comment"># 计算模型输出的交叉熵损失.py</span><br><span class="hljs-keyword">import</span> torch<br><span class="hljs-keyword">import</span> torch.nn.functional <span class="hljs-keyword">as</span> F<br><span class="hljs-keyword">import</span> torch.nn <span class="hljs-keyword">as</span> nn<br><br>vocab_size = <span class="hljs-number">10</span><br>pad_id = <span class="hljs-number">0</span><br><br><span class="hljs-comment"># 每行是一条已补齐的序列；1 可看作 BOS，2 可看作 EOS，0 是 Padding。</span><br>input_ids = torch.tensor([<br>    [<span class="hljs-number">1</span>, <span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">2</span>],<br>    [<span class="hljs-number">1</span>, <span class="hljs-number">7</span>, <span class="hljs-number">2</span>, <span class="hljs-number">0</span>],<br>])<br><br><span class="hljs-comment"># 第 t 个位置的 logits 要预测下一个 token，因此标签向左移动一位。</span><br><span class="hljs-comment"># -100 表示 Padding 对应的目标不参与交叉熵计算。</span><br>labels = torch.tensor([<br>    [<span class="hljs-number">4</span>, <span class="hljs-number">5</span>, <span class="hljs-number">2</span>, -<span class="hljs-number">100</span>],<br>    [<span class="hljs-number">7</span>, <span class="hljs-number">2</span>, -<span class="hljs-number">100</span>, -<span class="hljs-number">100</span>],<br>])<br><br><span class="hljs-comment"># 实际代码中这里应为 model(input_ids) 的输出，形状是 (B=2, T=4, V=10)。</span><br>logits = torch.randn(<span class="hljs-number">2</span>, <span class="hljs-number">4</span>, vocab_size, requires_grad=<span class="hljs-literal">True</span>)<br><br><span class="hljs-comment"># F.cross_entropy 需要类别维度 V 位于第 2 维，标签形状与其余维度 (B, T) 对齐。</span><br><span class="hljs-comment"># criterion = nn.CrossEntropyLoss() 与 F.cross_entropy 基本同效。一个是模块式 API，一个是函数式 API</span><br>loss = F.cross_entropy(logits.transpose(<span class="hljs-number">1</span>, <span class="hljs-number">2</span>), labels, ignore_index=-<span class="hljs-number">100</span>)<br><span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;一、使用 F.cross_entropy 计算的交叉熵损失为：&quot;</span>)<br><span class="hljs-built_in">print</span>(loss.item())<br><br><br><span class="hljs-string">&quot;&quot;&quot;</span><br><span class="hljs-string">手动实现思路：</span><br><span class="hljs-string">→ (1) Softmax 得到每个类别的概率</span><br><span class="hljs-string">→ (2) 取出每个有效位置上“真实标签对应类别”的概率</span><br><span class="hljs-string">→ (3) 取负对数</span><br><span class="hljs-string">→ (4) 求平均</span><br><span class="hljs-string">&quot;&quot;&quot;</span><br><span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;\n二、手动计算的交叉滴损失：&quot;</span>)<br><span class="hljs-comment"># (1) Softmax 得到每个类别的概率</span><br>softmax_op = nn.Softmax(dim=-<span class="hljs-number">1</span>)<br>proba_dis = softmax_op(logits) <span class="hljs-comment"># 在最后一维上对 logits 执行 Softmax 操作，得到概率分布</span><br><br><span class="hljs-comment"># (2) 取出每个有效位置上“真实标签对应类别”的概率</span><br>valid_mask = labels != -<span class="hljs-number">100</span> <span class="hljs-comment"># 有效位置掩码</span><br>batch_indices, time_indices = torch.where(valid_mask) <span class="hljs-comment"># 获取有效位置索引坐标</span><br>prob_list = []<br><span class="hljs-keyword">for</span> batch, time <span class="hljs-keyword">in</span> <span class="hljs-built_in">zip</span>(batch_indices, time_indices):<br>    <span class="hljs-comment"># print(f&quot;batch: &#123;batch&#125;, time: &#123;time&#125;&quot;)</span><br>    real_label = labels[batch][time] <span class="hljs-comment"># 有效位置标签（正确词元ID）</span><br>    <span class="hljs-comment"># 概率前面已经计算得到，此处根据batch和time坐标定位具体的位置。再根据real_label定位到正确下一个词元的概率</span><br>    pro = proba_dis[batch][time][real_label].item()<br>    prob_list.append(pro) <span class="hljs-comment"># 添加到列表中，最后用于汇总统计</span><br>    <span class="hljs-comment"># print(&quot;*&quot;* 50)</span><br><span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;prob_list: <span class="hljs-subst">&#123;prob_list&#125;</span>&quot;</span>)<br><br><span class="hljs-comment"># (3) 取负对数</span><br>negative_log_res = -torch.log(torch.tensor(prob_list))<br><span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;negative_log_res : <span class="hljs-subst">&#123;negative_log_res&#125;</span>&quot;</span>)<br><br><span class="hljs-comment"># (4) 求平均</span><br>cross_entropy_loss = negative_log_res.mean()<br><span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;cross_entropy_loss: <span class="hljs-subst">&#123;cross_entropy_loss.item()&#125;</span>&quot;</span>)<br><br><span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;\n两次计算得到的交叉熵是否相同： <span class="hljs-subst">&#123;torch.allclose(loss, cross_entropy_loss)&#125;</span>&quot;</span>)<br></code></pre></td></tr></table></figure>
 <p><code>ignore_index=-100</code> 只是不计入 Padding
 位置损失的常见约定；实际项目中应与所使用的数据整理器和模型接口保持一致。<code>pad_id</code>
 不一定等于 0，<code>BOS</code>、<code>EOS</code> 是否存在以及具体 ID
 也由模型的分词器决定。</p>
+<p><code>ignore_index=-100</code> 的好处是它是负数，不会与合法词表 ID
+<code>0 ~ vocab_size - 1</code> 冲突；同时它也正好符合 PyTorch 和
+Hugging Face 的默认约定。是实际开发中最常见、最推荐的写法。</p>
 <h3 id="训练与推理的区别">10.4.3 训练与推理的区别</h3>
 <p>训练和推理都遵守“只利用当前位置及之前词元”的因果约束，但模型拿到的前缀、计算方式和目标不同：</p>
 <table>
 
 <thead>
 <tr>
+<th>序号</th>
 <th>对比项</th>
 <th>训练</th>
 <th>推理/生成</th>
@@ -2101,34 +2213,42 @@ Padding。不同框架对“右移”放在哪里的实现细节不同：有些�
 </thead>
 <tbody>
 <tr>
+<td>1</td>
 <td>前缀中的历史词元</td>
 <td>使用训练文本中的真实前文，称为 teacher forcing（教师强制）</td>
 <td>使用提示词和模型自己已经生成的词元</td>
 </tr>
 <tr>
+<td>2</td>
 <td>是否计算损失</td>
 <td>是，与右移后的真实标签计算交叉熵并反向传播</td>
 <td>否，通常在 <code>eval()</code> 与 <code>torch.no_grad()</code>
 下只做前向计算</td>
 </tr>
 <tr>
+<td>3</td>
 <td>序列位置的计算</td>
 <td>因果 Mask
 已限制未来信息，因此一个完整序列的所有位置可以并行计算</td>
 <td>下一个词元依赖前一步的生成结果，必须按步自回归生成</td>
 </tr>
 <tr>
+<td>4</td>
 <td>输出如何使用</td>
 <td>每个位置的 logits 都用于训练损失</td>
 <td>通常只取最后一个有效位置的 logits 选择下一个词元</td>
 </tr>
 <tr>
+<td>5</td>
 <td>提速方式</td>
 <td>批量计算多个样本和多个位置</td>
 <td>缓存每层历史 token 的 K、V（KV Cache），避免重复计算历史前缀</td>
 </tr>
 </tbody>
 </table>
+<p>对于表格中第5行“推理/生成”列中的“最后一个有效位置的 logits”，给
+logits
+加一个定语前缀“最后一个有效位置的”，是因为在做批量推理时，可能会在输入序列中加上Padding的情况（Padding可能被添加最前面，也可能是最后面），这样输入给模型的序列中后一个词元可能不是有效位置，我们首先需要找到有效位置、从有效位置继续预测下一个词元。</p>
 <p>生成时的基本循环如下：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><code class="hljs text">prompt / 已生成前缀<br>        ↓<br>模型计算最后一个位置的 logits<br>        ↓<br>按贪心、温度采样、top-k 或 top-p 等规则选择一个 next token<br>        ↓<br>将该 token 追加到前缀末尾，重复上述步骤<br>        ↓<br>生成 EOS，或达到最大长度后停止<br></code></pre></td></tr></table></figure>
 <p>贪心解码总是选择概率最高的词元；采样方法会按调整后的概率分布抽取词元，通常能带来更多样的文本，但也可能提高不稳定性。无论采用哪种选择策略，模型本身每一步提供的都是下一个
