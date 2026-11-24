@@ -27,7 +27,7 @@
 <meta property="og:description" content="十、常见或经典内容解读 10.1 可视化神经机器翻译模型 可视化神经机器翻译模型，就是在讲述与分析“带注意力机制的Seq2Seq模型原理”。 10.1.1 什么是seq2seq模型 Seq2Seq（Sequence-to-Sequence，序列到序列） 是深度学习中处理“输入一个序列，输出另一个序列”任务的核心架构。拥有此构架的模型称为seq2seq模型，常用来完成机器翻译任务、文本摘要任务、文本">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-10-21T02:45:56.000Z">
-<meta property="article:modified_time" content="2026-11-24T02:40:01.180Z">
+<meta property="article:modified_time" content="2026-11-24T07:43:53.530Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="PyTorch">
 <meta name="twitter:card" content="summary_large_image">
@@ -247,7 +247,7 @@
         
         
         
-          271 分钟
+          275 分钟
         
       </span>
     
@@ -2274,14 +2274,16 @@ target="_blank" rel="noopener" href="https://pytorch.org/docs/stable/generated/t
 <h2 id="预训练与-sft-的联系与区别">10.5 预训练与 SFT 的联系与区别</h2>
 <h3 id="预训练是什么">10.5.1 预训练是什么</h3>
 <p>前面介绍的 next-token prediction 是 Decoder-only
-语言模型最基本的训练任务。<strong>预训练（pre-training）</strong>就是让模型在大规模、广泛来源的文本或代码等语料上，反复完成这一任务的过程。训练语料可以是网页、书籍、论文、代码等经过收集、清洗和分词后的文本；模型不需要人工为每一段文本额外标注“问题”和“标准答案”。</p>
+语言模型最基本的训练任务。<strong>预训练（pre-training）</strong>
+就是让模型在大规模、广泛来源的文本或代码等语料上，反复完成这一任务的过程。训练语料可以是网页、书籍、论文、代码等经过收集、清洗和分词后的文本；模型不需要人工为每一段文本额外标注“问题”和“标准答案”。</p>
 <p>以一条已经分词的训练文本为例：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs text">[BOS, 今天天气很好, ，, 我们, 去, 散步, 。, EOS]<br></code></pre></td></tr></table></figure>
 <p>可以将其整理为如下的输入和监督目标：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">模型输入： [BOS,       今天天气很好, ，,   我们, 去,   散步, 。]<br>监督标签： [今天天气很好, ，,         我们, 去,   散步, 。, EOS]<br></code></pre></td></tr></table></figure>
 <p>也就是说，文本本身就能提供监督信号：当前位置的前缀用于预测紧随其后的真实
 Token。这种“从原始数据自身构造训练目标”的方式称为<strong>自监督学习（self-supervised
-learning）</strong>，并不等于没有监督信号。</p>
+learning）</strong>，并不等于没有监督信号。（自监督学习的目的：通过预测下一个
+Token，让模型学习训练语料中的语言规律、语义关系、知识信息以及不同概念之间的统计关联。）</p>
 <p>在从头预训练时，模型参数通常随机初始化；训练会在极大规模的数据和计算资源上持续进行。通过大量
 next-token
 prediction，模型会学习语言的统计规律、语法模式、一定的世界知识和代码/文本结构等通用能力。预训练完成的结果通常称为<strong>基础模型（base
@@ -2289,10 +2291,21 @@ model）</strong>：它能够根据前缀续写文本，但不一定稳定地遵
 <p>需要注意，预训练不是让模型逐句“背诵”固定答案；它优化的是所有训练位置上真实下一个
 Token
 的预测概率。模型能否在训练语料之外泛化，取决于数据、模型规模、训练方式和任务本身等多种因素。</p>
+<p>上面这段话中的“训练方式”是指：模型参数用什么具体方法被优化，例如：</p>
+<ul>
+<li>使用什么训练目标/损失函数；</li>
+<li>使用哪种优化器、学习率与学习率调度；</li>
+<li>batch size、训练步数、序列长度；</li>
+<li>数据如何混合、采样和分阶段训练；</li>
+<li>是否使用正则化、梯度裁剪等策略。</li>
+</ul>
+<p>它不是专指“预训练还是 SFT”，而是泛指训练过程中的具体配置与策略。</p>
 <h3 id="sft-是什么">10.5.2 SFT 是什么</h3>
-<p><strong>监督微调（Supervised
-Fine-Tuning，SFT）</strong>是以已经预训练好的模型参数为起点，使用规模相对较小、但人工构造或筛选过的“输入—期望输出”样本继续训练的过程。在面向聊天助手的场景中，它常被称为<strong>指令微调（instruction
-tuning）</strong>：目标是让模型学会理解指令、采用指定格式，并生成更符合示例答案风格的回复。</p>
+<p><strong>监督微调（Supervised Fine-Tuning，SFT）</strong>
+是以已经完成预训练的模型参数为起点，使用规模相对较小、但经过人工构造、标注或筛选的监督训练数据（通常包含输入及其对应的期望输出），继续训练模型的过程。</p>
+<p>在面向聊天助手的场景中，如果训练数据主要由指令及其对应的回答组成，这种
+SFT 通常也称为<strong>指令微调（Instruction
+Tuning）</strong>。其目标是让模型更好地遵循人类指令、理解不同任务要求、按照指定格式组织内容，并生成符合预期的回答。</p>
 <p>一条 SFT 样本在数据集层面常写成：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">指令/问题：解释什么是因果 Mask。<br>期望回答：因果 Mask 会屏蔽未来位置，使当前位置只能关注自身和之前的 Token。<br></code></pre></td></tr></table></figure>
 <p>送入 Decoder-only
@@ -2310,13 +2323,13 @@ Assistant 回答部分的 Token 计算损失；这常被称为 <strong>loss
 masking（损失掩码）</strong>。例如：</p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">&lt;user&gt;中国的首都是哪里？&lt;/user&gt;<br>&lt;assistant&gt;中国的首都是北京。&lt;/assistant&gt;<br>           └───────────────┘<br>              常见设置：这些回答 Token 对应的位置参与损失计算<br></code></pre></td></tr></table></figure>
 <p>这些回答 Token
-之前的内容仍会被模型读取，因为它们是预测回答所需的条件；只是它们对应的位置通常不作为监督目标计入损失。实现时，常将不参与损失的位置的标签设为一个忽略值，例如
+之前的内容仍会被模型读取，因为它们是预测回答所需的条件；只是它们对应的位置通常不作为监督目标计入损失。实现时，常将不参与损失计算的位置的标签设为一个忽略值，例如
 PyTorch <code>CrossEntropyLoss</code> 常用的
 <code>ignore_index=-100</code>。具体哪些角色标记或边界 Token
-参与损失，取决于聊天模板和训练实现。</p>
-<p>也存在不屏蔽 Prompt 部分损失的 SFT
+参与损失计算，取决于聊天模板和训练实现。</p>
+<p>也存在不屏蔽 Prompt 部分来计算损失的 SFT
 实现，或者使用摘要、翻译、分类等非对话形式的监督样本。因此，“只计算
-Assistant 回复的损失”是对话 SFT 的常见选择，而不是 SFT 唯一的定义。</p>
+Assistant 回复的损失”是对话 SFT 的常见选择，而不是 SFT 唯一的选择。</p>
 <h4 id="sft-能带来什么不能保证什么">10.5.2.2 SFT
 能带来什么，不能保证什么</h4>
 <p>SFT
@@ -2339,8 +2352,15 @@ Token 的预测概率。</strong></p>
 <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">&lt;user&gt;1 加 1 等于几？&lt;/user&gt;<br>&lt;assistant&gt;1 加 1 等于 2。&lt;/assistant&gt;<br></code></pre></td></tr></table></figure>
 <p>模型依然是从左到右预测下一个
 Token。不同之处在于：预训练通常会对大段普通文本的所有非 Padding Token
-进行语言建模；而在常见的对话 SFT 设置中，损失主要聚焦于 Assistant 回答
-Token。这样，模型获得的训练信号不只是“文本中接下来常出现什么”，还包括“面对这种指令时，期望怎样组织回答”。</p>
+进行语言建模；而在常见的对话 SFT 设置中，损失计算通常主要聚焦于
+Assistant 回答 Token。这样，模型获得的训练信号仍然是提高正确下一个 Token
+的预测概率，但由于训练样本采用了指令—回答形式，且损失计算通常聚焦于
+Assistant
+回答部分，因此模型会进一步调整其条件概率分布，使其不仅能够学习一般文本中的语言规律，还能够更好地学习在特定指令和上下文条件下，应该生成什么样的回答。</p>
+<p>一句话总结就是：<strong>SFT
+是在预训练模型已经学到的语言能力和知识表示基础上，利用监督数据进一步优化模型参数，使模型的条件概率分布更符合特定任务、指令和回答要求。</strong></p>
+<p>预训练与 SFT 的核心区别，不在于它们使用了不同的 Token
+预测机制，而在于<strong>训练数据的分布、监督信号的组织方式，以及希望模型最终具备的能力不同</strong>。</p>
 <p>两者可从以下维度对比：</p>
 <table>
 
