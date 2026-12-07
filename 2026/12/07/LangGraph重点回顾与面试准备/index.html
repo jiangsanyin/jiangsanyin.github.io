@@ -1,0 +1,1064 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-CN" data-default-color-scheme=auto>
+
+
+
+<head>
+  <meta charset="UTF-8">
+
+  <link rel="apple-touch-icon" sizes="76x76" href="/img/fluid.png">
+  <link rel="icon" href="/img/fluid.png">
+  
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, shrink-to-fit=no">
+  <meta http-equiv="x-ua-compatible" content="ie=edge">
+  
+  <meta name="theme-color" content="#2f4154">
+  <meta name="author" content="sanyinjiang">
+  <meta name="keywords" content="">
+  
+    <meta name="description" content="LangChain 与 LangGraph：异同、组合方式与选型  适用对象：已经会调用大模型，准备从“能跑的 Demo”走向具有工具调用、状态、人工审核、失败恢复或 Web 服务能力的 AI 应用开发者。 资料核验日期：2026-12-06。本文以 LangChain 官方文档、LangGraph 官方文档和 ReAct 论文为主要事实来源；版本和 API 会演进，应以文末链接为准。    La">
+<meta property="og:type" content="article">
+<meta property="og:title" content="LangGraph重点回顾与面试准备">
+<meta property="og:url" content="https://jiangsanyin.github.io/2026/12/07/LangGraph%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE%E4%B8%8E%E9%9D%A2%E8%AF%95%E5%87%86%E5%A4%87/index.html">
+<meta property="og:site_name" content="sanyinjiang">
+<meta property="og:description" content="LangChain 与 LangGraph：异同、组合方式与选型  适用对象：已经会调用大模型，准备从“能跑的 Demo”走向具有工具调用、状态、人工审核、失败恢复或 Web 服务能力的 AI 应用开发者。 资料核验日期：2026-12-06。本文以 LangChain 官方文档、LangGraph 官方文档和 ReAct 论文为主要事实来源；版本和 API 会演进，应以文末链接为准。    La">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-07T04:02:30.000Z">
+<meta property="article:modified_time" content="2026-12-07T04:05:26.850Z">
+<meta property="article:author" content="sanyinjiang">
+<meta property="article:tag" content="Agent">
+<meta property="article:tag" content="LangChain生态">
+<meta name="twitter:card" content="summary_large_image">
+  
+  
+  
+  <title>LangGraph重点回顾与面试准备 - sanyinjiang</title>
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/twitter-bootstrap/4.6.1/css/bootstrap.min.css" />
+
+
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/github-markdown-css/4.0.0/github-markdown.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/hint.css/2.7.0/hint.min.css" />
+
+  <link  rel="stylesheet" href="https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.css" />
+
+
+
+<!-- 主题依赖的图标库，不要自行修改 -->
+<!-- Do not modify the link that theme dependent icons -->
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1749284_5i9bdhy70f8.css">
+
+
+
+<link rel="stylesheet" href="//at.alicdn.com/t/c/font_1736178_k526ubmyhba.css">
+
+
+<link  rel="stylesheet" href="/css/main.css" />
+
+
+  <link id="highlight-css" rel="stylesheet" href="/css/highlight.css" />
+  
+    <link id="highlight-css-dark" rel="stylesheet" href="/css/highlight-dark.css" />
+  
+
+
+
+
+  <script id="fluid-configs">
+    var Fluid = window.Fluid || {};
+    Fluid.ctx = Object.assign({}, Fluid.ctx)
+    var CONFIG = {"hostname":"jiangsanyin.github.io","root":"/","version":"1.9.8","typing":{"enable":true,"typeSpeed":70,"cursorChar":"_","loop":false,"scope":["home"]},"anchorjs":{"enable":true,"element":"h1,h2,h3,h4,h5,h6","placement":"left","visible":"hover","icon":""},"progressbar":{"enable":true,"height_px":3,"color":"#29d","options":{"showSpinner":false,"trickleSpeed":100}},"code_language":{"enable":true,"default":"TEXT"},"copy_btn":true,"image_caption":{"enable":true},"image_zoom":{"enable":true,"img_url_replace":["",""]},"toc":{"enable":true,"placement":"right","headingSelector":"h1,h2,h3,h4,h5,h6","collapseDepth":0},"lazyload":{"enable":true,"loading_img":"/img/loading.gif","onlypost":false,"offset_factor":2},"web_analytics":{"enable":true,"follow_dnt":true,"baidu":null,"google":{"measurement_id":null},"tencent":{"sid":null,"cid":null},"leancloud":{"app_id":"lhgjNNoNy5Syl0F4Bw8i5P5K-gzGzoHsz","app_key":"0d6M8Wx7ZmYewOQqA20Nbqen","server_url":"https://lhgjnnon.lc-cn-n1-shared.com","path":"window.location.pathname","ignore_local":false},"umami":{"src":null,"website_id":null,"domains":null,"start_time":"2024-01-01T00:00:00.000Z","token":null,"api_server":null}},"search_path":"/local-search.xml","include_content_in_search":true};
+
+    if (CONFIG.web_analytics.follow_dnt) {
+      var dntVal = navigator.doNotTrack || window.doNotTrack || navigator.msDoNotTrack;
+      Fluid.ctx.dnt = dntVal && (dntVal.startsWith('1') || dntVal.startsWith('yes') || dntVal.startsWith('on'));
+    }
+  </script>
+  <script  src="/js/utils.js" ></script>
+  <script  src="/js/color-schema.js" ></script>
+  
+
+  
+
+  
+
+  
+
+  
+
+  
+    
+  
+
+
+
+  
+<meta name="generator" content="Hexo 7.3.0"></head>
+
+
+<body>
+  
+
+  <header>
+    
+
+<div class="header-inner" style="height: 70vh;">
+  <nav id="navbar" class="navbar fixed-top  navbar-expand-lg navbar-dark scrolling-navbar">
+  <div class="container">
+    <a class="navbar-brand" href="/">
+      <strong>sanyinjiang</strong>
+    </a>
+
+    <button id="navbar-toggler-btn" class="navbar-toggler" type="button" data-toggle="collapse"
+            data-target="#navbarSupportedContent"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+      <div class="animated-icon"><span></span><span></span><span></span></div>
+    </button>
+
+    <!-- Collapsible content -->
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+      <ul class="navbar-nav ml-auto text-center">
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/" target="_self">
+                <i class="iconfont icon-home-fill"></i>
+                <span>首页</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/archives/" target="_self">
+                <i class="iconfont icon-archive-fill"></i>
+                <span>归档</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/categories/" target="_self">
+                <i class="iconfont icon-category-fill"></i>
+                <span>分类</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/tags/" target="_self">
+                <i class="iconfont icon-tags-fill"></i>
+                <span>标签</span>
+              </a>
+            </li>
+          
+        
+          
+          
+          
+          
+            <li class="nav-item">
+              <a class="nav-link" href="/about/" target="_self">
+                <i class="iconfont icon-user-fill"></i>
+                <span>关于</span>
+              </a>
+            </li>
+          
+        
+        
+          <li class="nav-item" id="search-btn">
+            <a class="nav-link" target="_self" href="javascript:;" data-toggle="modal" data-target="#modalSearch" aria-label="Search">
+              <i class="iconfont icon-search"></i>
+            </a>
+          </li>
+          
+        
+        
+          <li class="nav-item" id="color-toggle-btn">
+            <a class="nav-link" target="_self" href="javascript:;" aria-label="Color Toggle">
+              <i class="iconfont icon-dark" id="color-toggle-icon"></i>
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</nav>
+
+  
+
+<div id="banner" class="banner" parallax=true
+     style="background: url('/img/default.png') no-repeat center center; background-size: cover;">
+  <div class="full-bg-img">
+    <div class="mask flex-center" style="background-color: rgba(0, 0, 0, 0.3)">
+      <div class="banner-text text-center fade-in-up">
+        <div class="h2">
+          
+            <span id="subtitle">LangGraph重点回顾与面试准备</span>
+          
+        </div>
+
+        
+          
+  <div class="mt-3">
+    
+    
+      <span class="post-meta">
+        <i class="iconfont icon-date-fill" aria-hidden="true"></i>
+        <time datetime="2026-12-07 12:02" pubdate>
+          2026年12月7日 中午
+        </time>
+      </span>
+    
+  </div>
+
+  <div class="mt-1">
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-chart"></i>
+        
+          3.5k 字
+        
+      </span>
+    
+
+    
+      <span class="post-meta mr-2">
+        <i class="iconfont icon-clock-fill"></i>
+        
+        
+        
+          30 分钟
+        
+      </span>
+    
+
+    
+    
+      
+        <span id="leancloud-page-views-container" class="post-meta" style="display: none">
+          <i class="iconfont icon-eye" aria-hidden="true"></i>
+          <span id="leancloud-page-views"></span> 次
+        </span>
+        
+      
+      
+    
+  </div>
+
+
+        
+      </div>
+
+      
+    </div>
+  </div>
+</div>
+
+</div>
+
+  </header>
+
+  <main>
+    
+      
+
+<div class="container-fluid nopadding-x">
+  <div class="row nomargin-x">
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+
+    </div>
+
+    <div class="col-lg-8 nopadding-x-md">
+      <div class="container nopadding-x-md" id="board-ctn">
+        <div id="board">
+          <article class="post-content mx-auto">
+            <h1 id="seo-header">LangGraph重点回顾与面试准备</h1>
+            
+            
+              <div class="markdown-body">
+                
+                <h1 id="langchain-与-langgraph异同组合方式与选型">LangChain 与
+LangGraph：异同、组合方式与选型</h1>
+<blockquote>
+<p>适用对象：已经会调用大模型，准备从“能跑的
+Demo”走向具有工具调用、状态、人工审核、失败恢复或 Web 服务能力的 AI
+应用开发者。<br />
+资料核验日期：2026-12-06。本文以 LangChain 官方文档、LangGraph
+官方文档和 ReAct 论文为主要事实来源；版本和 API
+会演进，应以文末链接为准。</p>
+</blockquote>
+<figure>
+<img
+src="https://files.seeusercontent.com/2026/12/07/Dy9b/langchain-langgraph-relationship.png" srcset="/img/loading.gif" lazyload
+alt="LangChain 与 LangGraph 的三种使用方式" />
+<figcaption aria-hidden="true">LangChain 与 LangGraph
+的三种使用方式</figcaption>
+</figure>
+<h2 id="先给结论">1. 先给结论</h2>
+<p>LangChain 与 LangGraph 同属 LangChain
+生态，但解决的问题处在不同抽象层：</p>
+<ul>
+<li><strong>LangChain</strong>：面向“怎样方便地使用模型、工具、提示词和
+Agent
+harness”。它把模型供应商、消息、工具和中间件等常用能力组织成较高层、可组合的开发接口。[1][2]</li>
+<li><strong>LangGraph</strong>：面向“多步、有状态流程怎样被明确地编排和可靠地运行”。它以共享状态、节点和边描述流程，强调持久化、恢复、流式输出、人工介入和长期运行。[3][4]</li>
+<li><strong>二者不是二选一</strong>：LangGraph 可以完全不依赖
+LangChain；但复杂应用常在 LangGraph 的节点中使用 LangChain
+的模型、工具或 Agent。官方也把 LangGraph 定位为承载 LangChain Agent
+抽象的低层编排运行时。[1][3]</li>
+</ul>
+<p>一个实用判断是：</p>
+<blockquote>
+<p>当默认的“模型调用工具直到完成任务”循环已足够，就从 LangChain
+开始；当你必须精确规定状态、分支、循环、暂停、恢复和人工审批时，直接使用
+LangGraph；当两类需求同时存在时，让 LangGraph 负责编排，让 LangChain
+负责节点内的模型与工具能力。</p>
+</blockquote>
+<h2 id="两者各自解决什么问题">2. 两者各自解决什么问题</h2>
+<h3 id="langchain模型与-agent-harness-的开发框架">2.1 LangChain：模型与
+Agent harness 的开发框架</h3>
+<p>官方把 LangChain Agent 概括为 <strong>Agent = Model +
+Harness</strong>。其中 harness 是模型循环周围的提示词、工具和
+middleware：模型决定下一步是否调用哪个工具，工具结果再回到模型，直至任务结束。[1][2]</p>
+<p>LangChain 的价值主要在于减少“接模型和工具”的样板代码：</p>
+<ul>
+<li>用统一的消息和 Chat Model 接口适配多家模型供应商；</li>
+<li>把 Python 函数、检索器、API 等包装为工具；</li>
+<li>用 prompt、middleware、structured output 等能力约束模型行为；</li>
+<li>使用 <code>create_agent(...)</code> 快速建立标准的工具调用 Agent
+loop；</li>
+<li>通过 Runnable/组合接口把提示词、模型、解析器等组件拼接起来。</li>
+</ul>
+<p>它特别适合先解决“模型如何理解任务、如何选择工具、如何产生结果”。但如果业务流程本身有很多固定步骤、审批、复杂分支或恢复要求，仅靠一个通用
+Agent loop 往往会掩盖业务控制流。</p>
+<h3 id="langgraph有状态工作流的编排运行时">2.2
+LangGraph：有状态工作流的编排运行时</h3>
+<p>LangGraph 用三类基本元素定义工作流：[4]</p>
+<ul>
+<li><strong>State（状态）</strong>：所有节点共享、逐步更新的数据快照；</li>
+<li><strong>Node（节点）</strong>：读取状态、完成工作、返回局部状态更新的函数；</li>
+<li><strong>Edge（边）</strong>：固定或条件转换，决定下一个节点。</li>
+</ul>
+<p>它可以把普通确定性代码与 LLM
+驱动的步骤放在同一张图中。节点未必调用模型；它可以是参数校验、数据库读取、规则判断、调用
+LangChain Agent、写入审计记录等。</p>
+<p>LangGraph 的重点不是替你规定 prompt 或 Agent
+架构，而是提供运行时能力：</p>
+<ul>
+<li>checkpoint 持久化与失败后恢复；</li>
+<li>以 <code>thread_id</code> 关联同一条会话/任务的状态；</li>
+<li>人工中断、修改状态后继续执行；</li>
+<li>token、状态更新和事件流式输出；</li>
+<li>分支、循环、并行 fan-out、子图等明确控制流。[3][4][5]</li>
+</ul>
+<h2 id="相同点">3. 相同点</h2>
+<table>
+
+<thead>
+<tr>
+<th>共同点</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>都服务于 LLM 应用</td>
+<td>都可将模型调用、外部工具与应用代码结合，而不是只做一次文本补全。</td>
+</tr>
+<tr>
+<td>都支持组合</td>
+<td>LangChain 组合模型/工具/prompt；LangGraph 组合节点/边/子图。</td>
+</tr>
+<tr>
+<td>都可执行多步任务</td>
+<td>LangChain 通过 Agent 的模型—工具循环；LangGraph
+通过显式图和状态转移。</td>
+</tr>
+<tr>
+<td>都不绑定单一模型厂商</td>
+<td>可以通过兼容接口或集成接入不同供应商；具体可用模型取决于安装的集成包与服务端能力。</td>
+</tr>
+<tr>
+<td>都可被独立可观测性系统监控</td>
+<td>例如本项目采用 Langfuse，通过 LangChain Callback 采集 LangGraph
+节点和模型 generation。监控产品不是 LangChain 或 LangGraph
+的必选组成部分。</td>
+</tr>
+<tr>
+<td>都适合 Python/JavaScript 生态</td>
+<td>两者都有相应的主流语言实现与文档；实际 API
+细节需按语言版本确认。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="核心差异">4. 核心差异</h2>
+<table>
+
+<thead>
+<tr>
+<th>比较维度</th>
+<th>LangChain</th>
+<th>LangGraph</th>
+<th>开发含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主要抽象</td>
+<td>模型、消息、工具、prompt、middleware、Agent harness</td>
+<td>状态、节点、边、checkpoint、interrupt</td>
+<td>前者重“能力组件”，后者重“流程与运行时”。</td>
+</tr>
+<tr>
+<td>默认控制流</td>
+<td>常见为模型反复决定是否调用工具的 Agent loop</td>
+<td>开发者显式定义顺序、条件分支、循环和并行</td>
+<td>复杂业务应让关键控制规则可见、可测试。</td>
+</tr>
+<tr>
+<td>状态表达</td>
+<td>常围绕消息与 Agent 状态工作</td>
+<td>以显式状态 schema 和 reducer 为核心</td>
+<td>需保存审批结果、重试次数、路由、草稿等时，后者更直接。</td>
+</tr>
+<tr>
+<td>确定性步骤</td>
+<td>可以写普通函数或工具，但不是其核心叙事</td>
+<td>一等公民：节点既可为普通代码，也可为 LLM 调用</td>
+<td>不应让 LLM 决定本可由业务规则确定的事情。</td>
+</tr>
+<tr>
+<td>长任务与恢复</td>
+<td>可借助外部能力实现，框架重点不在图级恢复</td>
+<td>checkpointer、thread、interrupt 是核心能力</td>
+<td>适合长耗时、跨请求、等待人工批准的任务。</td>
+</tr>
+<tr>
+<td>人工介入</td>
+<td>可自行在应用层实现</td>
+<td><code>interrupt()</code>
+暂停、审查/修改状态、<code>Command(resume=...)</code> 继续</td>
+<td>高风险动作可在执行前设置审批闸门。</td>
+</tr>
+<tr>
+<td>上手成本</td>
+<td>较低；可用 <code>create_agent</code> 快速开始</td>
+<td>较高；须先设计状态、节点边界、状态合并语义</td>
+<td>简单任务不必过早图化。</td>
+</tr>
+<tr>
+<td>自由度</td>
+<td>高，但默认 Agent harness 仍有约定</td>
+<td>更高；不强制 prompt、Agent loop 或模型框架</td>
+<td>自由度带来更多架构、测试和运维责任。</td>
+</tr>
+<tr>
+<td>单独使用</td>
+<td>可独立使用</td>
+<td>可独立使用，不要求安装或使用 LangChain</td>
+<td>“LangGraph 必须依赖 LangChain”是常见误解。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="为什么复杂-agent-常需要图">5. 为什么复杂 Agent 常需要“图”</h2>
+<p>ReAct
+论文提出把推理轨迹与行动交错：推理帮助更新计划和处理异常，行动让模型可以访问外部环境或知识源。[6]
+现代 Agent 因此不只是一次模型调用，而是可能出现“模型判断 → 工具调用 →
+结果写回 → 再判断”的循环。</p>
+<p>这个循环在简单场景可交给 LangChain Agent
+harness；但当业务提出以下要求时，显式图更容易保证正确性：</p>
+<ol type="1">
+<li><strong>固定顺序</strong>：必须先脱敏，再检索，再生成，最后审校；</li>
+<li><strong>可审计分支</strong>：高风险操作必须走审批，人机协作而非模型自行放行；</li>
+<li><strong>状态恢复</strong>：用户隔天继续、服务重启后继续、某个节点重试；</li>
+<li><strong>并行与汇合</strong>：多个资料源并行检索后统一排序、去重和生成；</li>
+<li><strong>可测试性</strong>：测试“当 <code>route == 'plan'</code>
+时一定进入计划节点”，而不是仅依赖模型偶然输出。</li>
+</ol>
+<p>LangGraph
+不会令模型更聪明；它将模型的不确定性放到有限、可观察、可约束的节点中，并把业务确定性显式写成状态与边。</p>
+<h2 id="三种典型使用方式">6. 三种典型使用方式</h2>
+<h3 id="仅使用-langchain快速工具型-agent">6.1 仅使用
+LangChain：快速工具型 Agent</h3>
+<p>适用条件：任务较短，默认的工具调用循环能够表达业务，不需要跨请求恢复或复杂审批。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">from</span> langchain.agents <span class="hljs-keyword">import</span> create_agent<br><br>agent = create_agent(<br>    model=<span class="hljs-string">&quot;provider:model&quot;</span>,<br>    tools=[search_tool, calculator_tool],<br>    system_prompt=<span class="hljs-string">&quot;你是一个严谨的研究助手。&quot;</span>,<br>)<br><br>result = agent.invoke(<br>    &#123;<span class="hljs-string">&quot;messages&quot;</span>: [&#123;<span class="hljs-string">&quot;role&quot;</span>: <span class="hljs-string">&quot;user&quot;</span>, <span class="hljs-string">&quot;content&quot;</span>: <span class="hljs-string">&quot;比较两种方案&quot;</span>&#125;]&#125;<br>)<br></code></pre></td></tr></table></figure>
+<p>优势是代码少、模型与工具集成快。风险是：如果后续把很多业务规则塞进
+prompt 或 tool 描述，流程边界会越来越难看清。</p>
+<h3 id="仅使用-langgraph明确可控的工作流">6.2 仅使用
+LangGraph：明确、可控的工作流</h3>
+<p>适用条件：节点主要是确定性业务逻辑，或你希望直接使用某家模型 SDK/HTTP
+客户端，而不需要 LangChain 的模型与工具抽象。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br></pre></td><td class="code"><pre><code class="hljs python"><span class="hljs-keyword">from</span> typing_extensions <span class="hljs-keyword">import</span> TypedDict<br><span class="hljs-keyword">from</span> langgraph.graph <span class="hljs-keyword">import</span> END, START, StateGraph<br><br><span class="hljs-keyword">class</span> <span class="hljs-title class_">State</span>(<span class="hljs-title class_ inherited__">TypedDict</span>):<br>    application: <span class="hljs-built_in">dict</span><br>    approved: <span class="hljs-built_in">bool</span><br><br><span class="hljs-keyword">def</span> <span class="hljs-title function_">validate</span>(<span class="hljs-params">state: State</span>):<br>    <span class="hljs-keyword">return</span> &#123;<span class="hljs-string">&quot;application&quot;</span>: state[<span class="hljs-string">&quot;application&quot;</span>]&#125;<br><br><span class="hljs-keyword">def</span> <span class="hljs-title function_">decide</span>(<span class="hljs-params">state: State</span>):<br>    <span class="hljs-keyword">return</span> &#123;<span class="hljs-string">&quot;approved&quot;</span>: <span class="hljs-literal">True</span>&#125;<br><br>graph = StateGraph(State)<br>graph.add_node(<span class="hljs-string">&quot;validate&quot;</span>, validate)<br>graph.add_node(<span class="hljs-string">&quot;decide&quot;</span>, decide)<br>graph.add_edge(START, <span class="hljs-string">&quot;validate&quot;</span>)<br>graph.add_edge(<span class="hljs-string">&quot;validate&quot;</span>, <span class="hljs-string">&quot;decide&quot;</span>)<br>graph.add_edge(<span class="hljs-string">&quot;decide&quot;</span>, END)<br>app = graph.<span class="hljs-built_in">compile</span>()<br><br><span class="hljs-keyword">if</span> __name__ == <span class="hljs-string">&quot;__main__&quot;</span>:<br>    init_state = &#123;<br>        <span class="hljs-string">&quot;application&quot;</span>: &#123;<span class="hljs-string">&quot;name&quot;</span>: <span class="hljs-string">&quot;Alice&quot;</span>, <span class="hljs-string">&quot;age&quot;</span>: <span class="hljs-number">30</span>&#125;,<br>        <span class="hljs-string">&quot;approved&quot;</span>: <span class="hljs-literal">False</span><br>    &#125;<br>    result = app.invoke(init_state)<br>    <span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;init_state: <span class="hljs-subst">&#123;init_state&#125;</span>&quot;</span>)<br>    <span class="hljs-built_in">print</span>(<span class="hljs-string">f&quot;result: <span class="hljs-subst">&#123;result&#125;</span>&quot;</span>)<br></code></pre></td></tr></table></figure>
+<p>这里的价值不是“节点数量多”，而是控制流和状态契约清楚：哪个字段由谁写入、下一步由什么条件决定都能在图上看到。</p>
+<h3 id="langgraph-langchain生产中常见的组合">6.3 LangGraph +
+LangChain：生产中常见的组合</h3>
+<p>适用条件：既要使用 LangChain 的模型/工具/Agent
+能力，又要显式编排复杂流程。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text">LangGraph 节点 1：身份校验、参数规范化（普通 Python）<br>        ↓<br>LangGraph 节点 2：调用 LangChain 检索/工具/Agent（LLM 驱动）<br>        ↓<br>LangGraph 条件边：低置信度 -&gt; 人工审核；否则 -&gt; 继续<br>        ↓<br>LangGraph 节点 3：写入业务系统、记录审计结果（普通 Python）<br></code></pre></td></tr></table></figure>
+<p>推荐职责划分：</p>
+<ul>
+<li><strong>LangGraph</strong>：业务状态、节点边界、路由、重试策略、暂停/恢复、线程与
+checkpoint；</li>
+<li><strong>LangChain</strong>：模型客户端、消息格式、工具定义、prompt、结构化输出、较高层
+Agent harness；</li>
+<li><strong>Langfuse
+等监控系统</strong>：追踪、耗时、输入输出、token、错误、评估与告警。</li>
+</ul>
+<h2 id="对本项目示例的解释">7. 对本项目示例的解释</h2>
+<p><code>01-src/002-deepseek-langgraph-langfuse.py</code>
+采用的是第三种模式的一个简化版本：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text">StateGraph<br>  ├─ normalize_question       普通 Python：校验输入<br>  ├─ analyze_question         ChatOpenAI：分析问题<br>  ├─ decide_route             ChatOpenAI：输出 DIRECT / PLAN<br>  ├─ write_direct_answer      ChatOpenAI：直接回答<br>  ├─ write_plan_answer        ChatOpenAI：制定计划<br>  └─ audit_and_finalize       ChatOpenAI：审校定稿<br></code></pre></td></tr></table></figure>
+<p>其中 <code>AgentState</code> 保存
+<code>analysis</code>、<code>route</code>、<code>draft_answer</code>
+等字段；<code>select_answer_path()</code> 将有限的 <code>route</code>
+值映射为条件边。这样“模型负责判断”和“程序负责执行允许的分支”被分开：模型不能返回任意
+Python 函数名来改变控制流。</p>
+<p>Langfuse 的 <code>CallbackHandler</code> 位于
+<code>app.invoke()</code> 的 config 中，因此可观察根图、各 LangGraph
+节点与每一次模型调用。它负责记录，不负责决定图的下一步；这也是“编排”和“可观测性”应分层的原因。</p>
+<h2 id="选型清单">8. 选型清单</h2>
+<h3 id="优先使用-langchain-的信号">优先使用 LangChain 的信号</h3>
+<ul>
+<li>需求本质是一个短任务的工具型助手；</li>
+<li>默认模型—工具循环已经足够；</li>
+<li>团队想先验证模型、prompt、工具和输出质量；</li>
+<li>不需要持久化中间状态、人工暂停或复杂并行。</li>
+</ul>
+<h3 id="优先使用-langgraph-的信号">优先使用 LangGraph 的信号</h3>
+<ul>
+<li>工作流有明确状态机、固定阶段、条件分支或循环；</li>
+<li>需要在失败后恢复，或跨请求/跨会话延续工作；</li>
+<li>有人工审批、编辑状态、撤销或中断后恢复；</li>
+<li>有并行检索/执行与结果汇合；</li>
+<li>需要把关键业务规则写成可测试代码，而非隐藏在 prompt 中。</li>
+</ul>
+<h3 id="先-langchain何时迁移到-langgraph">先 LangChain，何时迁移到
+LangGraph</h3>
+<p>当出现下列现象，应评估把外围流程迁移为 LangGraph，而不是不断堆叠
+prompt：</p>
+<ol type="1">
+<li>一个 Agent 的 prompt
+同时承担路由、审批、重试、异常处理和格式约束；</li>
+<li>为了“记住上一步”，开始把大量控制字段拼进消息历史；</li>
+<li>需要在工具调用前让用户批准；</li>
+<li>需要定位“哪一步失败、是否重试、从哪里恢复”；</li>
+<li>需要面向多个角色组合多个 Agent，且过程必须可审计。</li>
+</ol>
+<p>迁移不必重写模型与工具：通常保留 LangChain 的
+<code>ChatModel</code>、Tool、Prompt
+和结构化输出，只把外层的顺序、状态与分支改为 LangGraph 节点和边。</p>
+<h2 id="常见误解与边界">9. 常见误解与边界</h2>
+<table>
+
+<thead>
+<tr>
+<th>误解</th>
+<th>更准确的说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LangGraph 是 LangChain 的“升级版”，必须二选一</td>
+<td>两者关注点不同；LangGraph 可独立使用，也可承载 LangChain 组件。</td>
+</tr>
+<tr>
+<td>用 LangGraph 就不需要写业务逻辑</td>
+<td>图中的节点仍由开发者实现；LangGraph
+负责调度和状态传递，不替代领域规则。</td>
+</tr>
+<tr>
+<td>LangChain Agent 必然比图更“智能”</td>
+<td>智能程度主要来自模型、工具、上下文和评估；图改善的是控制、恢复和审计。</td>
+</tr>
+<tr>
+<td>只要有 trace 就等于可恢复</td>
+<td>Langfuse 等 trace 是观测数据；可恢复依赖 LangGraph
+checkpointer、持久化存储和稳定 <code>thread_id</code>。</td>
+</tr>
+<tr>
+<td>所有流程都应画成 LangGraph</td>
+<td>很短、线性的模型调用或简单 Agent 使用图会增加认知与测试成本。</td>
+</tr>
+<tr>
+<td><code>thread_id</code> 与 Langfuse <code>traceId</code>
+是同一个概念</td>
+<td>不同。<code>thread_id</code> 面向 LangGraph
+的持久化/续跑；<code>traceId</code> 面向一次可观测执行。一个 thread
+可包含多次 trace。</td>
+</tr>
+</tbody>
+</table>
+<h2 id="落地建议">10. 落地建议</h2>
+<ol type="1">
+<li><strong>先写状态契约</strong>：在开始画图前，定义输入、内部字段、节点写入字段和最终输出；不要把全部状态都塞进聊天消息。</li>
+<li><strong>让确定性规则离开
+prompt</strong>：权限、金额阈值、审批条件、字段校验应是普通代码或条件边。</li>
+<li><strong>以节点粒度做监控</strong>：为重要节点设置稳定名称，记录输入、输出、耗时、模型与错误；不要只记录最终答案。</li>
+<li><strong>把恢复和监控分开设计</strong>：checkpoint
+解决“怎样继续运行”；Langfuse trace 解决“发生了什么”。</li>
+<li><strong>先做最小图，再增加持久化</strong>：Demo 可用内存
+checkpointer；生产使用持久化后端，并设计
+<code>thread_id</code>、幂等性和数据保留策略。</li>
+<li><strong>以评估推动复杂度</strong>：只有当简单 Agent
+的质量、可控性或恢复能力达不到验收标准时，再增加节点、子图和人工审核。</li>
+</ol>
+<h2 id="参考资料">参考资料</h2>
+<p>以下链接是本文结论的主要依据；前四项为官方文档，最后一项为 Agent
+推理—行动循环的经典研究背景。</p>
+<ol type="1">
+<li>LangChain 官方文档，<em>LangChain
+overview</em>：https://docs.langchain.com/oss/python/langchain/overview</li>
+<li>LangChain
+官方文档，<em>Agents</em>：https://docs.langchain.com/oss/python/langchain/agents</li>
+<li>LangGraph 官方文档，<em>LangGraph
+overview</em>：https://docs.langchain.com/oss/python/langgraph/overview</li>
+<li>LangGraph 官方文档，<em>Graph API
+overview</em>：https://docs.langchain.com/oss/python/langgraph/graph-api</li>
+<li>LangGraph 官方文档，<em>Persistence</em> 与 <em>Interrupts</em>：
+<ul>
+<li>https://docs.langchain.com/oss/python/langgraph/persistence</li>
+<li>https://docs.langchain.com/oss/python/langgraph/interrupts</li>
+</ul></li>
+<li>Yao, S. et al. (2023). <em>ReAct: Synergizing Reasoning and Acting
+in Language Models</em>：https://arxiv.org/abs/2210.03629</li>
+<li>LangGraph 官方仓库 README：
+https://github.com/langchain-ai/langgraph</li>
+</ol>
+<hr />
+
+                
+              </div>
+            
+            <hr/>
+            <div>
+              <div class="post-metas my-3">
+  
+    <div class="post-meta mr-3 d-flex align-items-center">
+      <i class="iconfont icon-category"></i>
+      
+
+<span class="category-chains">
+  
+  
+    
+      <span class="category-chain">
+        
+  <a href="/categories/Agent/" class="category-chain-item">Agent</a>
+  
+  
+
+      </span>
+    
+  
+</span>
+
+    </div>
+  
+  
+    <div class="post-meta">
+      <i class="iconfont icon-tags"></i>
+      
+        <a href="/tags/Agent/" class="print-no-link">#Agent</a>
+      
+        <a href="/tags/LangChain%E7%94%9F%E6%80%81/" class="print-no-link">#LangChain生态</a>
+      
+    </div>
+  
+</div>
+
+
+              
+  
+
+  <div class="license-box my-3">
+    <div class="license-title">
+      <div>LangGraph重点回顾与面试准备</div>
+      <div>https://jiangsanyin.github.io/2026/12/07/LangGraph重点回顾与面试准备/</div>
+    </div>
+    <div class="license-meta">
+      
+        <div class="license-meta-item">
+          <div>作者</div>
+          <div>sanyinjiang</div>
+        </div>
+      
+      
+        <div class="license-meta-item license-meta-date">
+          <div>发布于</div>
+          <div>2026年12月7日</div>
+        </div>
+      
+      
+      
+        <div class="license-meta-item">
+          <div>许可协议</div>
+          <div>
+            
+              
+              
+                <a class="print-no-link" target="_blank" href="https://creativecommons.org/licenses/by/4.0/">
+                  <span class="hint--top hint--rounded" aria-label="BY - sanyinjiang">
+                    <i class="iconfont icon-cc-by"></i>
+                  </span>
+                </a>
+              
+            
+          </div>
+        </div>
+      
+    </div>
+    <div class="license-icon iconfont"></div>
+  </div>
+
+
+
+              
+                <div class="post-prevnext my-3">
+                  <article class="post-prev col-6">
+                    
+                    
+                      <a href="/2026/12/07/langchain%E4%B8%8Elanggraph%E5%BC%82%E5%90%8C%E4%B8%8E%E9%80%89%E5%9E%8B/" title="langchain与langgraph异同与选型">
+                        <i class="iconfont icon-arrowleft"></i>
+                        <span class="hidden-mobile">langchain与langgraph异同与选型</span>
+                        <span class="visible-mobile">上一篇</span>
+                      </a>
+                    
+                  </article>
+                  <article class="post-next col-6">
+                    
+                    
+                      <a href="/2026/12/07/LangChain%E9%87%8D%E7%82%B9%E5%9B%9E%E9%A1%BE%E4%B8%8E%E9%9D%A2%E8%AF%95%E5%87%86%E5%A4%87/" title="LangChain重点回顾与面试准备">
+                        <span class="hidden-mobile">LangChain重点回顾与面试准备</span>
+                        <span class="visible-mobile">下一篇</span>
+                        <i class="iconfont icon-arrowright"></i>
+                      </a>
+                    
+                  </article>
+                </div>
+              
+            </div>
+
+            
+  
+  
+    <article id="comments" lazyload>
+      
+  <div id="valine"></div>
+  <script type="text/javascript">
+    Fluid.utils.loadComments('#valine', function() {
+      Fluid.utils.createScript('https://lib.baomitu.com/valine/1.5.1/Valine.min.js', function() {
+        var options = Object.assign(
+          {"appId":"lhgjNNoNy5Syl0F4Bw8i5P5K-gzGzoHsz","appKey":"0d6M8Wx7ZmYewOQqA20Nbqen","path":"window.location.pathname","placeholder":null,"avatar":"retro","meta":["nick","mail","link"],"requiredFields":[],"pageSize":10,"lang":"zh-CN","highlight":false,"recordIP":false,"serverURLs":"","emojiCDN":null,"emojiMaps":null,"enableQQ":false},
+          {
+            el: "#valine",
+            path: window.location.pathname
+          }
+        )
+        new Valine(options);
+        Fluid.utils.waitElementVisible('#valine .vcontent', () => {
+          var imgSelector = '#valine .vcontent img:not(.vemoji)';
+          Fluid.plugins.imageCaption(imgSelector);
+          Fluid.plugins.fancyBox(imgSelector);
+        })
+      });
+    });
+  </script>
+  <noscript>Please enable JavaScript to view the comments</noscript>
+
+
+    </article>
+  
+
+
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col d-none d-lg-block col-lg-2">
+      
+  <aside class="sidebar" style="margin-left: -1rem">
+    <div id="toc">
+  <p class="toc-header">
+    <i class="iconfont icon-list"></i>
+    <span>目录</span>
+  </p>
+  <div class="toc-body" id="toc-body"></div>
+</div>
+
+
+
+  </aside>
+
+
+    </div>
+  </div>
+</div>
+
+
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+  
+
+
+
+
+
+
+
+    
+
+    
+      <a id="scroll-top-button" aria-label="TOP" href="#" role="button">
+        <i class="iconfont icon-arrowup" aria-hidden="true"></i>
+      </a>
+    
+
+    
+      <div class="modal fade" id="modalSearch" tabindex="-1" role="dialog" aria-labelledby="ModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document">
+    <div class="modal-content">
+      <div class="modal-header text-center">
+        <h4 class="modal-title w-100 font-weight-bold">搜索</h4>
+        <button type="button" id="local-search-close" class="close" data-dismiss="modal" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body mx-3">
+        <div class="md-form mb-5">
+          <input type="text" id="local-search-input" class="form-control validate">
+          <label data-error="x" data-success="v" for="local-search-input">关键词</label>
+        </div>
+        <div class="list-group" id="local-search-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+    
+
+    
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+  
+    <div class="footer-content">
+       <a href="https://hexo.io" target="_blank" rel="nofollow noopener"><span>Hexo</span></a> <i class="iconfont icon-love"></i> <a href="https://github.com/fluid-dev/hexo-theme-fluid" target="_blank" rel="nofollow noopener"><span>Fluid</span></a> 
+    </div>
+  
+  
+    <div class="statistics">
+  
+  
+
+  
+    
+      <span id="leancloud-site-pv-container" style="display: none">
+        总访问量 
+        <span id="leancloud-site-pv"></span>
+         次
+      </span>
+    
+    
+      <span id="leancloud-site-uv-container" style="display: none">
+        总访客数 
+        <span id="leancloud-site-uv"></span>
+         人
+      </span>
+    
+    
+
+  
+
+</div>
+
+  
+  
+</div>
+
+  </footer>
+
+  <!-- Scripts -->
+  
+  <script  src="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.js" ></script>
+  <link  rel="stylesheet" href="https://lib.baomitu.com/nprogress/0.2.0/nprogress.min.css" />
+
+  <script>
+    NProgress.configure({"showSpinner":false,"trickleSpeed":100})
+    NProgress.start()
+    window.addEventListener('load', function() {
+      NProgress.done();
+    })
+  </script>
+
+
+<script  src="https://lib.baomitu.com/jquery/3.6.4/jquery.min.js" ></script>
+<script  src="https://lib.baomitu.com/twitter-bootstrap/4.6.1/js/bootstrap.min.js" ></script>
+<script  src="/js/events.js" ></script>
+<script  src="/js/plugins.js" ></script>
+
+
+
+
+
+  
+    <script  src="/js/img-lazyload.js" ></script>
+  
+
+
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/tocbot/4.20.1/tocbot.min.js', function() {
+    var toc = jQuery('#toc');
+    if (toc.length === 0 || !window.tocbot) { return; }
+    var boardCtn = jQuery('#board-ctn');
+    var boardTop = boardCtn.offset().top;
+
+    window.tocbot.init(Object.assign({
+      tocSelector     : '#toc-body',
+      contentSelector : '.markdown-body',
+      linkClass       : 'tocbot-link',
+      activeLinkClass : 'tocbot-active-link',
+      listClass       : 'tocbot-list',
+      isCollapsedClass: 'tocbot-is-collapsed',
+      collapsibleClass: 'tocbot-is-collapsible',
+      scrollSmooth    : true,
+      includeTitleTags: true,
+      headingsOffset  : -boardTop,
+    }, CONFIG.toc));
+    if (toc.find('.toc-list-item').length > 0) {
+      toc.css('visibility', 'visible');
+    }
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('tocbot' in window) {
+        tocbot.refresh();
+        var toc = jQuery('#toc');
+        if (toc.length === 0 || !tocbot) {
+          return;
+        }
+        if (toc.find('.toc-list-item').length > 0) {
+          toc.css('visibility', 'visible');
+        }
+      }
+    });
+  });
+</script>
+
+
+  <script src=https://lib.baomitu.com/clipboard.js/2.0.11/clipboard.min.js></script>
+
+  <script>Fluid.plugins.codeWidget();</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/anchor-js/5.0.0/anchor.min.js', function() {
+    window.anchors.options = {
+      placement: CONFIG.anchorjs.placement,
+      visible  : CONFIG.anchorjs.visible
+    };
+    if (CONFIG.anchorjs.icon) {
+      window.anchors.options.icon = CONFIG.anchorjs.icon;
+    }
+    var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+    var res = [];
+    for (var item of el) {
+      res.push('.markdown-body > ' + item.trim());
+    }
+    if (CONFIG.anchorjs.placement === 'left') {
+      window.anchors.options.class = 'anchorjs-link-left';
+    }
+    window.anchors.add(res.join(', '));
+
+    Fluid.events.registerRefreshCallback(function() {
+      if ('anchors' in window) {
+        anchors.removeAll();
+        var el = (CONFIG.anchorjs.element || 'h1,h2,h3,h4,h5,h6').split(',');
+        var res = [];
+        for (var item of el) {
+          res.push('.markdown-body > ' + item.trim());
+        }
+        if (CONFIG.anchorjs.placement === 'left') {
+          anchors.options.class = 'anchorjs-link-left';
+        }
+        anchors.add(res.join(', '));
+      }
+    });
+  });
+</script>
+
+
+  
+<script>
+  Fluid.utils.createScript('https://lib.baomitu.com/fancybox/3.5.7/jquery.fancybox.min.js', function() {
+    Fluid.plugins.fancyBox();
+  });
+</script>
+
+
+  <script>Fluid.plugins.imageCaption();</script>
+
+  <script defer src="/js/leancloud.js" ></script>
+
+  <script  src="/js/local-search.js" ></script>
+
+
+
+
+
+<!-- 主题的启动项，将它保持在最底部 -->
+<!-- the boot of the theme, keep it at the bottom -->
+<script  src="/js/boot.js" ></script>
+
+
+  
+
+  <noscript>
+    <div class="noscript-warning">博客在允许 JavaScript 运行的环境下浏览效果更佳</div>
+  </noscript>
+</body>
+</html>
