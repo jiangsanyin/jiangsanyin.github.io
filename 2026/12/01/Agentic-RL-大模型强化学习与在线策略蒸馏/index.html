@@ -19,15 +19,15 @@
   <meta name="author" content="sanyinjiang">
   <meta name="keywords" content="">
   
-    <meta name="description" content="零、相关背景信息 对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：“https:&#x2F;&#x2F;datawhalechina.github.io&#x2F;agentic-rl-lab&#x2F;”，其中引用了最近几年关于强化学习的多种算法及其复现。 0.1 Agentic-RL 概念 用一句话概括： Agentic-RL（Ag">
+    <meta name="description" content="零、相关背景信息 对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：Agentic RL Lab，其中引用了最近几年关于强化学习的多种算法，给出了分析，描述了其复现。 0.1 Agentic-RL 概念 用一句话概括： Agentic-RL（Agentic Reinforcement Learnin">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Agentic-RL-大模型强化学习与在线策略蒸馏">
 <meta property="og:url" content="https://jiangsanyin.github.io/2026/12/01/Agentic-RL-%E5%A4%A7%E6%A8%A1%E5%9E%8B%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0%E4%B8%8E%E5%9C%A8%E7%BA%BF%E7%AD%96%E7%95%A5%E8%92%B8%E9%A6%8F/index.html">
 <meta property="og:site_name" content="sanyinjiang">
-<meta property="og:description" content="零、相关背景信息 对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：“https:&#x2F;&#x2F;datawhalechina.github.io&#x2F;agentic-rl-lab&#x2F;”，其中引用了最近几年关于强化学习的多种算法及其复现。 0.1 Agentic-RL 概念 用一句话概括： Agentic-RL（Ag">
+<meta property="og:description" content="零、相关背景信息 对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：Agentic RL Lab，其中引用了最近几年关于强化学习的多种算法，给出了分析，描述了其复现。 0.1 Agentic-RL 概念 用一句话概括： Agentic-RL（Agentic Reinforcement Learnin">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-01T08:37:09.000Z">
-<meta property="article:modified_time" content="2026-12-03T01:41:50.390Z">
+<meta property="article:modified_time" content="2026-12-08T13:32:22.580Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="Agentic-RL">
 <meta property="article:tag" content="强化学习">
@@ -237,7 +237,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          7.4k 字
+          10k 字
         
       </span>
     
@@ -248,7 +248,7 @@
         
         
         
-          62 分钟
+          87 分钟
         
       </span>
     
@@ -300,7 +300,9 @@
               <div class="markdown-body">
                 
                 <h1 id="零相关背景信息">零、相关背景信息</h1>
-<p>对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：“https://datawhalechina.github.io/agentic-rl-lab/”，其中引用了最近几年关于强化学习的多种算法及其复现。</p>
+<p>对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：<a
+target="_blank" rel="noopener" href="https://datawhalechina.github.io/agentic-rl-lab/">Agentic RL
+Lab</a>，其中引用了最近几年关于强化学习的多种算法，给出了分析，描述了其复现。</p>
 <h2 id="agentic-rl-概念">0.1 Agentic-RL 概念</h2>
 <p>用一句话概括： <strong>Agentic-RL（Agentic Reinforcement
 Learning，智能体强化学习）就是通过强化学习，让大语言模型学会如何像一个
@@ -390,7 +392,8 @@ target="_blank" rel="noopener" href="https://datawhalechina.github.io/agentic-rl
 target="_blank" rel="noopener" href="https://datawhalechina.github.io/agentic-rl-lab/experiments/retool/">ReTool</a>、<a
 target="_blank" rel="noopener" href="https://datawhalechina.github.io/agentic-rl-lab/experiments/alfworld/">ALFWorld</a>
 三章。</p>
-<h1 id="一task01-环境准备与基础概念">一、task01-环境准备与基础概念</h1>
+<h1 id="一task01---环境准备与基础概念">一、task01 -
+环境准备与基础概念</h1>
 <h2 id="环境准备">1.0 环境准备</h2>
 <p>参考 <a
 target="_blank" rel="noopener" href="https://datawhalechina.github.io/agentic-rl-lab/experiments/getting-started/">Getting
@@ -405,7 +408,8 @@ src="https://files.seeusercontent.com/2026/12/03/Ths2/20261203093819346.png" src
 alt="image.png" /></p>
 <p>PyTRIO 负责训练与采样，SwanLab 用来记录训练指标。</p>
 <h2 id="关于grpo的介绍">1.1 关于GRPO的介绍</h2>
-<p>GRPO算法源自于DeepSeek于2024年发布的一篇论文：<a
+<p>GRPO（全称：Group Relative Policy
+Optimization，中文翻译：组相对策略优化）算法源自于DeepSeek于2024年发布的一篇论文：<a
 target="_blank" rel="noopener" href="https://arxiv.org/abs/2402.03300">&gt; DeepSeekMath: Pushing the
 Limits of Mathematical Reasoning in Open Language Models</a> 。</p>
 <h3 id="先建立整体概念">1.1.1 先建立整体概念</h3>
@@ -430,7 +434,7 @@ GRPO，</p>
 <p>对同一道题 x，用当前策略采样 G 个回答：y_1, y_2, ..., y_G</p>
 <p>分别得到 reward：r_1, r_2, ..., r_G</p>
 <p>然后计算这组回答的平均奖励：mean_reward = (r_1 + ... + r_G) / G</p>
-<p>每条回答的优势（advantage）为： advantage_i = r_i - mean_reward</p>
+<p>每条回答的优势（advantage）为：advantage_i = r_i - mean_reward</p>
 <p>直观理解：</p>
 <ul>
 <li>reward 是“绝对分数”，例如答对为 1、答错为 0；</li>
@@ -443,8 +447,8 @@ GRPO，</p>
 advantage = 1 - 3/8 = +5/8； 答错的回答 advantage = 0 - 3/8 = -3/8。</p>
 <p>如果 8 个回答全部答对或全部答错，组内没有相对优劣，所有 advantage
 都是 0，本脚本会跳过这组样本。</p>
-<p>注意：不同资料中的 GRPO 有时还会除以组内 reward 标准差。
-本文件实现的是
+<p>注意：不同资料中的 GRPO 有时还会除以组内 reward
+标准差。本文件实现的是
 <code>reward - group_mean</code>，没有做标准差归一化。</p>
 <h3 id="为什么需要-old-logprobs-importance-sampling">1.1.3 为什么需要
 old logprobs / importance sampling</h3>
@@ -655,9 +659,8 @@ SDK 客户端对象是在本地 Python 程序中创建的，它们负责连接�
 <li><code>group_size</code>：每道题目生成多少个回答。</li>
 <li><code>loss_fn</code>：使用哪种 Loss 计算方式。</li>
 <li><code>learning_rate</code>：学习率。 其中，<code>batch_size</code>
-和 <code>group_size</code> 是两个不同的概念。</li>
+和 <code>group_size</code> 是两个不同的概念。 例如：</li>
 </ul>
-<p>例如：</p>
 <figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs ini"><span class="hljs-attr">batch_size</span> = <span class="hljs-number">4</span><br><span class="hljs-attr">group_size</span> = <span class="hljs-number">8</span><br></code></pre></td></tr></table></figure>
 <p>表示每个训练 Step 选择 4 道题目，每道题目分别生成 8
 个回答，因此总共生成： <span class="math display">\[
@@ -665,8 +668,7 @@ SDK 客户端对象是在本地 Python 程序中创建的，它们负责连接�
 \]</span> 个回答。</p>
 <h5 id="gsm8k-数据集准备训练题目">1.2.2.2.2 GSM8K
 数据集：准备训练题目</h5>
-<p>本 Demo 使用 GSM8K 数学应用题数据集。</p>
-<p>例如：</p>
+<p>本 Demo 使用 GSM8K 数学应用题数据集。 例如：</p>
 <ul>
 <li>问题：小明有 5 个苹果，又买了 3
 个苹果，请问他现在有多少个苹果？</li>
@@ -676,12 +678,10 @@ SDK 客户端对象是在本地 Python 程序中创建的，它们负责连接�
 </ul>
 <h5 id="tokenizer文本编码">1.2.2.2.3 Tokenizer：文本编码</h5>
 <p>大语言模型不能直接处理自然语言文本，需要先通过 Tokenizer 将文本转换成
-Token IDs。</p>
-<p>例如：</p>
+Token IDs。 例如：</p>
 <figure class="highlight"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs">原始文本：<br>小明有5个苹果，又买了3个苹果。<br></code></pre></td></tr></table></figure>
-<p>经过 Tokenizer 编码后，得到类似下面的 Token ID 序列：</p>
-<figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs yaml">[<span class="hljs-number">101</span>, <span class="hljs-number">2381</span>, <span class="hljs-number">392</span>, <span class="hljs-number">5</span>, <span class="hljs-number">2345</span>, <span class="hljs-number">456</span>, <span class="hljs-number">3</span>, <span class="hljs-string">...</span>]<br></code></pre></td></tr></table></figure>
-<p>这里的数字仅用于示意，并非真实编码结果。</p>
+<p>经过 Tokenizer 编码后，得到类似下面的 Token ID 序列： <figure class="highlight yaml"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs yaml">[<span class="hljs-number">101</span>, <span class="hljs-number">2381</span>, <span class="hljs-number">392</span>, <span class="hljs-number">5</span>, <span class="hljs-number">2345</span>, <span class="hljs-number">456</span>, <span class="hljs-number">3</span>, <span class="hljs-string">...</span>]<br></code></pre></td></tr></table></figure>
+这里的数字仅用于示意，并非真实编码结果。</p>
 <h5 id="prompt-构造">1.2.2.2.4 Prompt 构造</h5>
 <p>程序通过 <code>build_prompt()</code> 构造模型输入 Prompt。</p>
 <p>Prompt 不只是原始数学题目，还可能包含：</p>
@@ -738,8 +738,8 @@ Rollout，也可以理解为模型采样。</p>
 </ul>
 <h5 id="reward-计算">1.2.2.3.2 Reward 计算</h5>
 <p><strong>执行位置：本地控制面</strong></p>
-<p>模型生成回答后，需要评价回答的质量，这个过程称为 Reward 计算。</p>
-<p>本 Demo 使用比较简单的规则奖励：</p>
+<p>模型生成回答后，需要评价回答的质量，这个过程称为 Reward 计算。 本
+Demo 使用比较简单的规则奖励：</p>
 <ul>
 <li>回答正确：<span class="math inline">\(\mathrm{Reward} =
 1\)</span>。</li>
@@ -774,16 +774,15 @@ Rollout，也可以理解为模型采样。</p>
 </tr>
 </tbody>
 </table>
-<p>最终得到：</p>
-<p><span class="math display">\[
+<p>最终得到： <span class="math display">\[
 \mathbf{r} = [1, 0, 1, 0]
 \]</span></p>
 <p>Reward 表示模型回答的实际表现，是后续计算 Advantage 的基础。</p>
 <h5 id="advantage-计算">1.2.2.3.3 Advantage 计算</h5>
 <p><strong>执行位置：本地控制面</strong></p>
 <p>GRPO
-的一个重要特点是：它不仅评价回答本身的表现，还会比较同一组回答之间的相对表现。</p>
-<p>其基本计算公式为：</p>
+的一个重要特点是：它不仅评价回答本身的表现，还会比较同一组回答之间的相对表现。
+其基本计算公式为：</p>
 <p><span class="math display">\[
 A_i = r_i - \operatorname{mean}(r_{\text{group}})
 \]</span></p>
@@ -1158,6 +1157,265 @@ API，也不必立即深入各种 Loss 的数学推导。</p>
 <li>模型根据 Loss 和梯度更新 LoRA 参数。</li>
 <li>更新后的策略用于下一轮采样，形成持续迭代的训练闭环。</li>
 </ol>
+<h1 id="二task02---grpo-原理与代码解读">二、task02 - GRPO
+原理与代码解读</h1>
+<h2 id="策略优化中的重要性采样与-ppo-系方法">2.1
+策略优化中的重要性采样与 PPO 系方法</h2>
+<p>用同一个例子看三种方法。模型先逐个生成
+token，拼出一条完整回答。我们从这条回答里挑一个<strong>实际生成的
+token</strong>
+来看。给定它生成前的同一段上下文，采样时的模型给它的概率是
+20%，更新几步后，当前模型给它的概率是 36%，所以重要性比率是
+<code>r = 36% / 20% = 1.8</code>。</p>
+<p>这个 token 的优势 <code>A</code> 从哪里来？本仓库的 GRPO
+示例等整条回答生成完，再按最终答案给整条回答打分。假设这条回答得 1
+分，同题回答的平均分是 0.5，那么它的优势就是
+<code>1 - 0.5 = +0.5</code>。训练脚本把这一个优势值用在该回答的每个生成
+token 上，所以我们挑出来的这个 token 也用 <code>A = +0.5</code>。</p>
+<p>因此，对这个 token 来说，<strong><code>r</code>
+来自新旧模型在当前位置的概率</strong>，<strong><code>A</code>
+来自整条回答的评分</strong>。下面用这两个值计算它对 loss 的贡献。</p>
+<h3 id="importance-sampling重要性采样">2.1.1 Importance
+Sampling（重要性采样）</h3>
+<p><strong>用概率比给旧策略采到的样本重新加权。</strong>
+在这个上下文里，旧策略每采样 100 次平均会生成这个 token 20
+次，当前策略则是 36 次。把旧样本中这个 token 的贡献乘以
+<code>1.8</code>，就补上了这部分频率差。对应的 loss 项是
+<code>-r * A</code>，负号把“最大化目标”变成“最小化 loss”。</p>
+<p>设 <span class="math inline">\(p_{\mathrm{current}}\)</span> 和 <span
+class="math inline">\(p_{\mathrm{sampling}}\)</span>
+分别是当前模型和采样模型在同一上下文下给这个 token 的概率。单个 token 的
+loss 项为</p>
+<p><span class="math display">\[
+\begin{aligned}
+r &amp;= \frac{p_{\mathrm{current}}}{p_{\mathrm{sampling}}}
+   = \exp\!\left(\log p_{\mathrm{current}}-\log
+p_{\mathrm{sampling}}\right), \\
+\ell_{\mathrm{IS}} &amp;= -rA .
+\end{aligned}
+\]</span></p>
+<p>代码中已有两个对数概率，所以用相减再取指数来算概率比。随后用这个比率乘上优势
+<span class="math inline">\(A\)</span>，得到当前 token
+的训练目标，再取负作为 loss。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs python">r = torch.exp(current_logprob - sampling_logprob)<br>loss_token = -(r * A)<br><br><span class="hljs-comment"># torch.exp(current_logprob - sampling_logprob) 等价于：current_prob/sampling_prob</span><br></code></pre></td></tr></table></figure>
+<p>在例子中，概率从 20% 升到 36%，loss 项从
+<code>-1.0 × 0.5 = -0.5</code> 降到
+<code>-1.8 × 0.5 = -0.9</code>。如果继续提高概率，这一项还会下降，因此它仍会推动模型提高这个
+token 的概率。比率很大时，这个样本对更新的影响也可能很大。</p>
+<h3 id="ppo近端策略优化">2.1.2 PPO（近端策略优化）</h3>
+<p>PPO 用同一个优势 <span class="math inline">\(A\)</span>
+计算两个候选目标，分别乘以原始比率 <span
+class="math inline">\(r\)</span> 和裁剪后的比率 <span
+class="math inline">\(\bar r\)</span>。单个 token 的 loss 项为</p>
+<p><span class="math display">\[
+\begin{aligned}
+\bar r &amp;=
+\operatorname{clip}\!\left(r,\,1-\epsilon_{\mathrm{low}},\,1+\epsilon_{\mathrm{high}}\right),\\
+\ell_{\mathrm{PPO}} &amp;= -\min\!\left(rA,\,\bar r A\right).
+\end{aligned}
+\]</span></p>
+<p><code>clip</code> 把超出区间的比率截到最近的边界。<code>min</code>
+比较的是乘上优势之后的两个值，选出较小的目标再取负。因此，哪个分支被选中取决于比率的位置和优势的正负。</p>
+<p>沿用前面的例子，采样时这个 token 的概率固定为 20%，优势
+<code>A = +0.5</code>。设上下两侧的裁剪幅度都为 0.2，比率的裁剪区间就是
+<code>[1 - 0.2, 1 + 0.2] = [0.8, 1.2]</code>。上界 <code>1.2</code>
+对应的当前概率是 <code>20% × 1.2 = 24%</code>。<strong>24%
+是算出来的裁剪分界点，36% 是我们假设的当前概率。</strong>
+下面把几个可能的当前概率代入同一个公式。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><code class="hljs python">loss_token = -<span class="hljs-built_in">min</span>(r * A, clip(r, <span class="hljs-number">0.8</span>, <span class="hljs-number">1.2</span>) * A)<br></code></pre></td></tr></table></figure>
+<table>
+
+<thead>
+<tr>
+<th>当前概率</th>
+<th>比率 <code>r = 当前概率 / 20%</code></th>
+<th>原始目标 <code>r * A</code></th>
+<th>裁剪后的目标 <code>clip(r) * A</code></th>
+<th>PPO loss（取较小值再取负）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20%</td>
+<td><code>1.0</code></td>
+<td><code>1.0 × 0.5 = 0.5</code></td>
+<td><code>1.0 × 0.5 = 0.5</code></td>
+<td><code>-0.5</code></td>
+</tr>
+<tr>
+<td>24%</td>
+<td><code>1.2</code></td>
+<td><code>1.2 × 0.5 = 0.6</code></td>
+<td><code>1.2 × 0.5 = 0.6</code></td>
+<td><code>-0.6</code></td>
+</tr>
+<tr>
+<td>30%</td>
+<td><code>1.5</code></td>
+<td><code>1.5 × 0.5 = 0.75</code></td>
+<td><code>1.2 × 0.5 = 0.6</code></td>
+<td><code>-0.6</code></td>
+</tr>
+<tr>
+<td>36%</td>
+<td><code>1.8</code></td>
+<td><code>1.8 × 0.5 = 0.9</code></td>
+<td><code>1.2 × 0.5 = 0.6</code></td>
+<td><code>-0.6</code></td>
+</tr>
+</tbody>
+</table>
+<p>优势为正时，概率从 20% 提高到 24%，loss 从 <code>-0.5</code> 降到
+<code>-0.6</code>。超过 24% 后，再提高概率，loss 仍是
+<code>-0.6</code>。这就是“平坦区”的意思。<strong>单看这个 token 的 loss
+项，它在平坦区的梯度为零。</strong> 24% 是这项 loss
+的分界点，模型输出的概率仍可能因其他 token 对共享参数的更新而变化。</p>
+<p>优势为负时，平坦区在另一侧。设 <code>A = -0.5</code>，下界
+<code>0.8</code> 对应 <code>20% × 0.8 = 16%</code>。若当前概率是 14%，则
+<code>r = 14% / 20% = 0.7</code>，原始目标是
+<code>0.7 × (-0.5) = -0.35</code>，裁剪后的目标是
+<code>0.8 × (-0.5) = -0.4</code>。取较小值再取负，loss 是
+<code>+0.4</code>。再降低概率，这一项仍是 <code>+0.4</code>。如果负优势
+token 的概率反而升到 36%，<code>min</code> 会选原始目标
+<code>1.8 × (-0.5) = -0.9</code>，它仍会提供压低概率的梯度。</p>
+<h3 id="cispo剪裁重要性采样策略优化">2.1.3
+CISPO（剪裁重要性采样策略优化）</h3>
+<p>CISPO 的全称是“Clipped Importance Sampling Policy
+Optimization”，中文翻译为“剪裁重要性采样策略优化”。</p>
+<p><strong>裁剪的是更新权重，越界的 token 仍然可以提供梯度。</strong> 设
+<span class="math inline">\(r_{\mathrm{low}}\)</span> 和 <span
+class="math inline">\(r_{\mathrm{high}}\)</span>
+是比率的裁剪下界和上界，单个 token 的 loss 项为</p>
+<p><span class="math display">\[
+\begin{aligned}
+w &amp;=
+\operatorname{stopgrad}\!\left(\operatorname{clip}\!\left(r,\,r_{\mathrm{low}},\,r_{\mathrm{high}}\right)\right),\\
+\ell_{\mathrm{CISPO}} &amp;= -w A \log p_{\mathrm{current}} .
+\end{aligned}
+\]</span></p>
+<p><span class="math inline">\(w\)</span> 是裁剪后的比率。公式中的 <span
+class="math inline">\(\operatorname{stopgrad}\)</span> 对应代码里的
+<code>detach()</code>，表示本次反向传播把 <span
+class="math inline">\(w\)</span>
+当作常数。即使比率已经截到上界，当前对数概率 <span
+class="math inline">\(\log p_{\mathrm{current}}\)</span>
+仍参与计算并提供梯度。</p>
+<figure class="highlight python"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs python">weight = torch.clamp(r, <span class="hljs-built_in">min</span>=lower, <span class="hljs-built_in">max</span>=upper).detach()<br>loss_token = -weight * current_logprob * A<br></code></pre></td></tr></table></figure>
+<p>沿用 <code>r = 1.8</code> 和 <code>A = +0.5</code>，把示例上界设为
+<code>1.2</code>。权重被截到 <code>1.2</code>，所以 loss 是
+<code>-(1.2 × 0.5) * current_logprob = -0.6 * current_logprob</code>。由于权重已经
+<code>detach()</code>，loss 对 <code>current_logprob</code> 的导数就是
+<code>-0.6</code>。因此，提高 <code>current_logprob</code> 会降低这一项
+loss。概率等于
+<code>exp(current_logprob)</code>，所以两者的变化方向相同。</p>
+<p>如果把 <code>current_logprob</code>
+当作可直接更新的变量，做一步普通梯度下降，它就会增加
+<code>0.6 × 学习率</code>。实际训练更新的是模型参数。反向传播通过链式法则，将
+<code>-0.6</code> 乘以 <code>current_logprob</code>
+对模型参数的梯度，然后与其他 token
+的梯度一起交给优化器。更新后再用模型计算新的
+<code>logprob</code>，具体变化量由这次参数更新决定。</p>
+<p>本仓库的 CISPO demo 默认上界是 <code>4.0</code>，这里的
+<code>1.2</code> 用于演示裁剪效果。<a
+href="experiments/grpo/01-demo-sync.py#L435">CISPO 示例代码</a></p>
+<h3 id="放在同一个例子里对比">2.1.4 放在同一个例子里对比</h3>
+<p>以 <code>r = 1.8</code>、<code>A = +0.5</code>、裁剪上界为
+<code>1.2</code> 为例。</p>
+<table>
+
+<thead>
+<tr>
+<th>方法</th>
+<th>比率怎么用</th>
+<th>这个 token 的 loss 项和梯度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Importance Sampling</td>
+<td>用原始比率 <code>1.8</code> 乘优势</td>
+<td>当前 loss 为 <code>-0.9</code>，仍提供提高概率的梯度</td>
+</tr>
+<tr>
+<td>PPO</td>
+<td>分别用原始比率 <code>1.8</code> 和裁剪后的比率 <code>1.2</code>
+乘优势，得到 <code>0.9</code> 和 <code>0.6</code></td>
+<td>选中裁剪分支，loss 在这一段恒为 <code>-0.6</code>，梯度为零</td>
+</tr>
+<tr>
+<td>CISPO</td>
+<td>将裁剪后的比率 <code>1.2</code> 固定为权重，再乘优势和
+<code>current_logprob</code></td>
+<td>loss 为
+<code>-0.6 * current_logprob</code>，仍提供提高概率的梯度</td>
+</tr>
+</tbody>
+</table>
+<p>本节参考了<a
+href="experiments/loss-functions/readme.md">实验教程《损失函数篇》</a>。</p>
+<h2 id="grpo原理">2.2 GRPO原理</h2>
+<p>GRPO（Group Relative Policy
+Optimization，组相对策略优化）的核心是<strong>让模型对同一道题多答几次，用这组回答的平均分作为参照，看每条回答比平均水平好多少</strong>。第
+2.1 节讲的是有了优势 <span class="math inline">\(A\)</span> 之后怎么算
+loss，这一节接着看 <span class="math inline">\(A\)</span>
+从哪里来，以及它怎样用到整条回答的训练中。</p>
+<h3 id="同一道题采样多次再给回答打分">2.2.1
+同一道题采样多次，再给回答打分</h3>
+<p>例如，给模型同一道题“3 盒笔，每盒 4
+支，一共有多少支？”，用同一份模型权重独立采样 4 个回答。这 4
+个回答组成一组。假设它们最终给出的答案分别是 12、7、12、16。按答对得 1
+分、答错得 0 分的规则，奖励就依次是 1、0、1、0。</p>
+<p>采样时还会记下每个实际生成的 token
+的对数概率。等到训练时，再用当前模型在相同上下文下重算它的对数概率。用新旧对数概率之差取指数，就得到第
+2.1 节里的概率比。</p>
+<h3 id="用组内平均分计算优势">2.2.2 用组内平均分计算优势</h3>
+<p>记第 <span class="math inline">\(i\)</span> 条回答的奖励为 <span
+class="math inline">\(R_i\)</span>，一组有 <span
+class="math inline">\(G\)</span>
+条回答。本仓库的教学示例先算组内平均分，再用每条回答的奖励减去这个平均分。</p>
+<p><span class="math display">\[
+\bar R = \frac{1}{G}\sum_{i=1}^{G} R_i,
+\qquad
+A_i = R_i - \bar R .
+\]</span></p>
+<p>上面的例子里，平均分是 <span
+class="math inline">\((1+0+1+0)/4=0.5\)</span>。两个答对的回答各得 <span
+class="math inline">\(A=1-0.5=+0.5\)</span>，两个答错的回答各得 <span
+class="math inline">\(A=0-0.5=-0.5\)</span>。<strong>奖励回答“这道题做对了吗”，优势回答“这条回答比同组平均水平好多少”。</strong>
+如果四条回答全对或全错，它们与组内平均分的差都为零，这组就没有相对优劣信号，示例代码会跳过它。</p>
+<p>常见的 PPO
+实现会训练一个价值模型（critic），根据上下文估计预期回报，为优势计算提供参照。这里直接用同一道题的一组回答来估计参照值，省去了单独训练
+critic。论文版 GRPO
+还会用组内奖励的标准差缩放这个差值，本仓库的示例只减均值。<a
+href="experiments/grpo/readme.md">GRPO 教程</a></p>
+<h3 id="把回答的优势用到每个生成-token-上">2.2.3
+把回答的优势用到每个生成 token 上</h3>
+<p>这一例子的评分依据是最终答案，因此同一条回答里的生成 token
+共用一个优势值。比如，第一个回答答对了，它的每个生成 token 都用 <span
+class="math inline">\(A=+0.5\)</span>。这些 token
+在各自上下文里的新旧概率比可以不同，所以它们各自的 loss
+项也可以不同。题目里的 token
+只作为上下文，其对应的预测位置不计入这项训练损失。</p>
+<p>接下来就能把<strong>回答级的优势</strong>和<strong>token
+级的概率比</strong>送入第 2.1
+节的公式。本仓库的示例可以用同一套采样和打分流程切换 Importance
+Sampling、PPO 裁剪目标或 CISPO。正优势给生成这些 token
+的概率提供向上的训练信号，负优势提供向下的信号，具体梯度由所选 loss
+决定。优化器汇总这些信号更新模型，再用更新后的模型采样下一批回答。</p>
+<h2 id="此文档中grpo与isppocispo的关系">2.3
+此文档中GRPO与IS/PPO/CISPO的关系</h2>
+<p>简单地，按照我当前的理解，GRPO
+是一个相对更上层的抽象策略，提供组内相对优势。</p>
+<p>然后<code>importance_sampling</code> / <code>ppo</code> / <code>cispo</code>这三者是此策略中某一个环节（loss计算）具体的方案实现，即拿到优势之后可切换的三种
+loss。</p>
+<h2 id="grpo代码阅读">2.4 GRPO代码阅读</h2>
+<p>此文件的主要流程如下： <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><code class="hljs bash">1. `load_gsm8k_train()` 加载 GSM8K 训练集。<br>2. `build_prompt()` 把 few-shot 示例和当前题目渲染成 chat token。<br>3. 每个训练 step 先从当前 LoRA 权重创建 sampling client。<br>4. `run_rollout_group()` 对每道题同步采样 `group_size` 个回答。<br>5. `grade_answer()` 从回答中提取最后一个 `\boxed&#123;...&#125;` 并判断对错。<br>6. `run_rollout_group()` 计算组内相对 advantage。<br>7. `build_grpo_datum()` 把回答转换成 PyTRIO 训练所需的对齐张量。<br>8. `forward_backward()` 或 `forward_backward_custom()` 计算损失和梯度。<br>9. `optim_step()` 用 Adam 更新 LoRA 参数。<br>10. 记录 reward、退化组比例、生成长度、loss 等指标。<br>11. 全部 step 完成后保存最终可用于推理的 LoRA 权重。<br></code></pre></td></tr></table></figure></p>
+<figure class="highlight isbl"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs isbl">可以先看<span class="hljs-function"><span class="hljs-title">main</span>()方法中如下方法调用：</span><br><span class="hljs-function">      -&gt; <span class="hljs-title">run_rollout_group</span>()</span><br>      -&gt; <span class="hljs-function"><span class="hljs-title">build_grpo_datum</span>()</span><br>      -&gt; <span class="hljs-function"><span class="hljs-title">forward_backward</span>() / <span class="hljs-title">optim_step</span>()</span><br><br>理解 <span class="hljs-variable">GRPO</span> 主流程后，再回头看 `<span class="hljs-function"><span class="hljs-title">make_cispo_loss_fn</span>()`，它展示了 <span class="hljs-variable">PPO</span> 风格 <span class="hljs-variable">ratio</span>、<span class="hljs-variable">clipping</span> 和梯度路径的完整实现。</span><br></code></pre></td></tr></table></figure>
+<p>整个流程分析如：[[#1.2.2 PyTRIO同步GRPO训练流程与架构]]，可以结合<a
+target="_blank" rel="noopener" href="https://datawhalechina.github.io/agentic-rl-lab/experiments/grpo/#%E7%AC%AC%E4%B8%80%E6%AD%A5%E5%87%86%E5%A4%87-prompt-%E5%92%8C-reward">第一步：准备
+prompt 和 reward</a> 一起阅读。</p>
+<h1 id="三task02---grpo-原理与代码解读">三、task02 - GRPO
+原理与代码解读</h1>
 
                 
               </div>
