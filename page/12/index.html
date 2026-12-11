@@ -250,7 +250,7 @@
       
       <a class="index-excerpt index-excerpt__noimg" href="/2025/03/14/4%E2%9C%968%E2%9C%96A800%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%83%A8%E7%BD%B2%E6%BB%A1%E8%A1%80%E7%89%88DeepSeek-R1-671B%E6%AD%A5%E9%AA%A4/" target="_self">
         <div>
-          一、服务器及配置信息 1.1 服务器列表 此次用来部署满血版DeepSeek-R1-671B，用到4个物理服务器。每个物理服务器上有8个NVIDIA A800，相关具体硬件信息如下。     主机名 IP CPU 内存 硬盘 GPU情况 IB网卡 万兆网卡 其他信息     deepseek1 10.119.165.139(万兆内网)10.119.85.141(IB内网) Intel 6348*2
+          2025 年 2 月，我用 4 台浪潮 NF5688M6、共 32 张 A800，部署了初代、非蒸馏的 DeepSeek-R1 671B，也就是本文说的“满血版”。最初尝试的官方 FP8 权重可以读入，但启动时试算失败。最后换用 ModelScope 上 Unsloth 转换的 BF16 safetensors，四台机器共同运行一个模型实例，模型列表和聊天生成接口都跑通了。 复习时可以先看这四处。
         </div>
       </a>
 
@@ -289,7 +289,11 @@
           <div class="post-meta">
             <i class="iconfont icon-tags"></i>
             
-              <a href="/tags/%E9%83%A8%E7%BD%B2%E6%BB%A1%E8%A1%80%E7%89%88DeepSeek/">#部署满血版DeepSeek</a>
+              <a href="/tags/%E6%A8%A1%E5%9E%8B%E9%83%A8%E7%BD%B2/">#模型部署</a>
+            
+              <a href="/tags/%E5%A4%9A%E6%9C%BA%E5%A4%9A%E5%8D%A1/">#多机多卡</a>
+            
+              <a href="/tags/NVIDIA/">#NVIDIA</a>
             
           </div>
         
