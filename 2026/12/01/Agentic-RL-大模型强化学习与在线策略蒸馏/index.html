@@ -27,7 +27,7 @@
 <meta property="og:description" content="零、相关背景信息 对我来说，此次学习的内容较新、涉及到的论文与概念相对有点多，在跑通的基础上搞清原理、推导公式的话，不那么容易，要持续坚持。学习的内容直接来自开源教程：Agentic RL Lab，其中引用了最近几年关于强化学习的多种算法，给出了分析，描述了其复现。 0.1 Agentic-RL 概念 用一句话概括： Agentic-RL（Agentic Reinforcement Learnin">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-01T08:37:09.000Z">
-<meta property="article:modified_time" content="2026-12-08T15:35:10.800Z">
+<meta property="article:modified_time" content="2026-12-12T08:24:47.620Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="Agentic-RL">
 <meta property="article:tag" content="强化学习">
@@ -237,7 +237,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          13k 字
+          15k 字
         
       </span>
     
@@ -248,7 +248,7 @@
         
         
         
-          108 分钟
+          125 分钟
         
       </span>
     
@@ -1594,6 +1594,220 @@ token 的 loss 项为负，负优势 token 的 loss 项为正。汇总后出现 
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br></pre></td><td class="code"><pre><code class="hljs bash">(agentic-rl-lab) (base) jsy@jmac agentic-rl-lab % <span class="hljs-built_in">export</span> HF_ENDPOINT=https://hf-mirror.com<br>(agentic-rl-lab) (base) jsy@jmac agentic-rl-lab % python experiments/grpo/01-demo-sync.py \<br>    --steps 10 \<br>    --batch-size 4 \<br>    --group-size 8 \<br>    --max-tokens 512 \<br>    --loss-fn ppo \<br>    --swanlab-mode online<br><br>Loading GSM8K dataset...<br>Loaded 7473 GSM8K training examples<br>Run / weights name: grpo-sync-qwen35-4b-gsm8k-ppo-steps10<br>Creating PyTRIO clients...<br>2026-12-08 22:04:50,141 | WARNING | modelscope_hub.download | Cannot confirm the cached file is <span class="hljs-keyword">for</span> revision: master<br>swanlab: Tracking run with swanlab version 0.10.4<br>swanlab: 💾 Run data saved at /Users/jsy/Dev/oss/agentic-rl-lab/experiments/grpo/swanlog/run-20261208_220450-4ktupwvk<br>swanlab: 📁 View project at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo<br>swanlab: 🚀 View run grpo-sync-qwen35-4b-gsm8k-ppo-steps10 at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo/runs/4ktupwvk<br>GRPO step 0: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:22&lt;00:00,  5.67s/prompt]<br>Step  0 | reward: 1.000 | degenerate: 100% | datums: 0 | train_tokens: 0 | avg_gen_len: 200.8 | loss_mean: n/a | loss_fn: ppo<br>GRPO step 1: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:24&lt;00:00,  6.15s/prompt]<br>2026-12-08 22:05:48,051 | WARNING | modelscope_hub.download | Cannot confirm the cached file is <span class="hljs-keyword">for</span> revision: master<br>Step  1 | reward: 0.906 | degenerate: 75% | datums: 8 | train_tokens: 2557 | avg_gen_len: 232.6 | loss_mean: 0.0769 | loss_fn: ppo<br>GRPO step 2: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:30&lt;00:00,  7.65s/prompt]<br>Step  2 | reward: 0.969 | degenerate: 75% | datums: 8 | train_tokens: 2914 | avg_gen_len: 371.1 | loss_mean: 0.0323 | loss_fn: ppo<br>GRPO step 3: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:24&lt;00:00,  6.15s/prompt]<br>Step  3 | reward: 0.688 | degenerate: 75% | datums: 8 | train_tokens: 2160 | avg_gen_len: 294.3 | loss_mean: 0.0344 | loss_fn: ppo<br>GRPO step 4: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:27&lt;00:00,  6.89s/prompt]<br>Step  4 | reward: 0.875 | degenerate: 75% | datums: 8 | train_tokens: 1767 | avg_gen_len: 290.4 | loss_mean: -0.0672 | loss_fn: ppo<br>GRPO step 5: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:27&lt;00:00,  6.96s/prompt]<br>Step  5 | reward: 0.875 | degenerate: 50% | datums: 16 | train_tokens: 5491 | avg_gen_len: 266.7 | loss_mean: 0.0186 | loss_fn: ppo<br>GRPO step 6: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:21&lt;00:00,  5.47s/prompt]<br>Step  6 | reward: 0.969 | degenerate: 75% | datums: 8 | train_tokens: 1492 | avg_gen_len: 226.4 | loss_mean: 0.0109 | loss_fn: ppo<br>GRPO step 7: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:26&lt;00:00,  6.50s/prompt]<br>Step  7 | reward: 0.875 | degenerate: 50% | datums: 16 | train_tokens: 6239 | avg_gen_len: 271.8 | loss_mean: 0.0514 | loss_fn: ppo<br>GRPO step 8: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:25&lt;00:00,  6.48s/prompt]<br>Step  8 | reward: 0.875 | degenerate: 75% | datums: 8 | train_tokens: 3131 | avg_gen_len: 233.5 | loss_mean: 0.0840 | loss_fn: ppo<br>GRPO step 9: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:23&lt;00:00,  5.81s/prompt]<br>Step  9 | reward: 0.969 | degenerate: 75% | datums: 8 | train_tokens: 2151 | avg_gen_len: 206.4 | loss_mean: -0.0154 | loss_fn: ppo<br>Saving final LoRA weights <span class="hljs-keyword">for</span> sampler...<br>Saved weights name: grpo-sync-qwen35-4b-gsm8k-ppo-steps10, path: trio://run_mdtaq672w391/sampler_weights/grpo-sync-qwen35-4b-gsm8k-ppo-steps10<br>swanlab: 📁 View project at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo<br>swanlab: 🚀 View run grpo-sync-qwen35-4b-gsm8k-ppo-steps10 at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo/runs/4ktupwvk<br>swanlab: Upload complete: 309 records<br><span class="hljs-comment">##################################################</span><br><span class="hljs-comment"># all done</span><br><span class="hljs-comment"># train cost 343.94s</span><br><span class="hljs-comment">##################################################</span><br></code></pre></td></tr></table></figure>
 <h2 id="使用cispo">使用cispo</h2>
 <figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br></pre></td><td class="code"><pre><code class="hljs bash">(agentic-rl-lab) (base) jsy@jmac agentic-rl-lab % python experiments/grpo/01-demo-sync.py \<br>    --steps 10 \<br>    --batch-size 4 \<br>    --group-size 8 \<br>    --max-tokens 512 \<br>    --loss-fn cispo \<br>    --swanlab-mode online<br><br>Loading GSM8K dataset...<br>Loaded 7473 GSM8K training examples<br>Run / weights name: grpo-sync-qwen35-4b-gsm8k-cispo-steps10<br>Creating PyTRIO clients...<br>2026-12-08 22:47:05,910 | WARNING | modelscope_hub.download | Cannot confirm the cached file is <span class="hljs-keyword">for</span> revision: master<br>swanlab: Tracking run with swanlab version 0.10.4<br>swanlab: 💾 Run data saved at /Users/jsy/Dev/oss/agentic-rl-lab/experiments/grpo/swanlog/run-20261208_224706-d6gnijdn<br>swanlab: 📁 View project at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo<br>swanlab: 🚀 View run grpo-sync-qwen35-4b-gsm8k-cispo-steps10 at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo/runs/d6gnijdn<br>GRPO step 0: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:15&lt;00:00,  4.00s/prompt]<br>Step  0 | reward: 1.000 | degenerate: 100% | datums: 0 | train_tokens: 0 | avg_gen_len: 183.8 | loss_mean: n/a | loss_fn: cispo<br>GRPO step 1: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:25&lt;00:00,  6.43s/prompt]<br>2026-12-08 22:47:59,699 | WARNING | modelscope_hub.download | Cannot confirm the cached file is <span class="hljs-keyword">for</span> revision: master<br>Step  1 | reward: 0.938 | degenerate: 75% | datums: 8 | train_tokens: 2503 | avg_gen_len: 236.6 | loss_mean: -0.0741 | loss_fn: cispo<br>GRPO step 2: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:33&lt;00:00,  8.47s/prompt]<br>Step  2 | reward: 0.844 | degenerate: 0% | datums: 32 | train_tokens: 11812 | avg_gen_len: 369.1 | loss_mean: -0.0176 | loss_fn: cispo<br>GRPO step 3: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:30&lt;00:00,  7.57s/prompt]<br>Step  3 | reward: 0.719 | degenerate: 75% | datums: 8 | train_tokens: 1900 | avg_gen_len: 275.2 | loss_mean: -0.0422 | loss_fn: cispo<br>GRPO step 4: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:25&lt;00:00,  6.41s/prompt]<br>Step  4 | reward: 0.812 | degenerate: 25% | datums: 24 | train_tokens: 7682 | avg_gen_len: 318.5 | loss_mean: -0.0011 | loss_fn: cispo<br>GRPO step 5: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:26&lt;00:00,  6.53s/prompt]<br>Step  5 | reward: 0.906 | degenerate: 25% | datums: 24 | train_tokens: 6815 | avg_gen_len: 269.5 | loss_mean: -0.0224 | loss_fn: cispo<br>GRPO step 6: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:26&lt;00:00,  6.50s/prompt]<br>Step  6 | reward: 0.969 | degenerate: 75% | datums: 8 | train_tokens: 1214 | avg_gen_len: 241.1 | loss_mean: -0.0559 | loss_fn: cispo<br>GRPO step 7: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:23&lt;00:00,  5.77s/prompt]<br>Step  7 | reward: 0.969 | degenerate: 75% | datums: 8 | train_tokens: 2871 | avg_gen_len: 270.8 | loss_mean: -0.0305 | loss_fn: cispo<br>GRPO step 8: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:18&lt;00:00,  4.75s/prompt]<br>Step  8 | reward: 0.906 | degenerate: 50% | datums: 16 | train_tokens: 4363 | avg_gen_len: 212.5 | loss_mean: -0.0202 | loss_fn: cispo<br>GRPO step 9: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████| 4/4 [00:20&lt;00:00,  5.15s/prompt]<br>Step  9 | reward: 0.938 | degenerate: 50% | datums: 16 | train_tokens: 4803 | avg_gen_len: 234.8 | loss_mean: 0.0009 | loss_fn: cispo<br>Saving final LoRA weights <span class="hljs-keyword">for</span> sampler...<br>Saved weights name: grpo-sync-qwen35-4b-gsm8k-cispo-steps10, path: trio://run_yzlrbcny7xpr/sampler_weights/grpo-sync-qwen35-4b-gsm8k-cispo-steps10<br>swanlab: 📁 View project at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo<br>swanlab: 🚀 View run grpo-sync-qwen35-4b-gsm8k-cispo-steps10 at https://swanlab.cn/@syjiang/agentic-rl-lab-grpo/runs/d6gnijdn<br>swanlab: Upload complete: 375 records<br><span class="hljs-comment">##################################################</span><br><span class="hljs-comment"># all done</span><br><span class="hljs-comment"># train cost 333.49s</span><br><span class="hljs-comment">##################################################</span><br></code></pre></td></tr></table></figure>
+<h1 id="四task04---general-opd-原理与代码解读">四、task04 - General OPD
+原理与代码解读</h1>
+<h2 id="opd-介绍与原理">4.1 OPD 介绍与原理</h2>
+<h3 id="opd-介绍">OPD 介绍</h3>
+<p>OPD（在线策略蒸馏，On-Policy
+Distillation）是一种让学生模型边答题、边向老师模型学习的方法。</p>
+<p>每轮训练先让学生用当前的能力独立作答，再让老师沿着学生写出的答案逐步打分。老师只需看每一步已有的前文，判断自己会给学生选中的那个词元多大概率。</p>
+<p>学生模型通过比较自身与老师模型的预测结果，计算蒸馏损失，并通过反向传播更新模型参数，使自己的预测策略逐渐向老师模型靠近。随后，使用更新后的学生模型做下一轮训练。</p>
+<p>这样，学生模型不再只是学习老师模型事先生成的答案，而是能够在训练过程中遇到自己实际答题时可能遇到的各种情况，包括自己写错一步后形成的上下文，并有机会在老师模型的指导下学习如何继续生成或纠正错误。</p>
+<hr />
+<h3 id="sft与opd">SFT与OPD</h3>
+<p>SFT（监督微调）与
+OPD（在线策略蒸馏）都可以用于提升学生模型回答问题的能力，但两者在学习方式上存在显著区别。</p>
+<p><strong>SFT</strong>
+是让学生模型直接学习预先准备好的参考答案。在训练过程中，学生模型以参考答案中的已有
+Token 作为上下文，学习如何预测下一个正确的
+Token。这就类似于老师提供标准答案，让学生通过模仿标准答案来学习知识、推理方式和回答方式。</p>
+<p><strong>OPD</strong>
+则是让学生模型先按照自己当前的预测策略独立作答，其生成的答案可能正确，也可能存在错误。随后，老师模型沿着学生实际生成的答案，在各个
+Token
+位置上提供预测概率方面的反馈。学生模型根据这些反馈调整自身的预测策略，使其逐渐向老师模型的预测策略靠近。</p>
+<p>相比于 SFT，OPD
+不仅能够让学生模型学习老师的预测策略，还能够让学生模型在训练过程中遇到自己实际推理时可能遇到的情况，包括错误的生成路径，从而有机会学习如何在这些情况下继续生成或纠正错误。</p>
+<h3 id="传统离线蒸馏与opd">传统离线蒸馏与OPD</h3>
+<table>
+
+<thead>
+<tr>
+<th>对比项</th>
+<th>传统离线蒸馏</th>
+<th>On-policy Distillation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训练 completion 来自哪里</td>
+<td>固定数据或 teacher 预生成</td>
+<td>当前 student 实时采样</td>
+</tr>
+<tr>
+<td>teacher 做什么</td>
+<td>生成目标答案或提供固定 soft target</td>
+<td>给 student 的实际轨迹计算 logprob</td>
+</tr>
+<tr>
+<td>student 学到什么</td>
+<td>数据分布中的 teacher 行为</td>
+<td>自己当前会访问到的状态中的 teacher 偏好</td>
+</tr>
+<tr>
+<td>主要优点</td>
+<td>简单、稳定、可提前准备数据</td>
+<td>缓解训练与推理的分布偏移</td>
+</tr>
+<tr>
+<td>主要成本</td>
+<td>需要准备蒸馏数据</td>
+<td>每轮都需要 student 采样和 teacher 打分</td>
+</tr>
+</tbody>
+</table>
+<h3 id="opd-核心目标与示例">OPD 核心目标与示例</h3>
+<p><strong>OPD
+希望学生在自己实际遇到的上下文里，学会像老师一样给下一步的不同选项分配概率。</strong>
+学生先自己作答，老师给这条回答的每一步打分，然后训练脚本用这些分数更新学生。</p>
+<h4 id="学生先生成老师沿着同一条回答打分">1.
+学生先生成，老师沿着同一条回答打分</h4>
+<p>示例「先算 <span class="math inline">\(7\times8\)</span>，再加 <span
+class="math inline">\(2\)</span>」。正确过程是 <span
+class="math inline">\(7\times8=56\)</span>，再算 <span
+class="math inline">\(56+2=58\)</span>。假设学生第一步写成了 <span
+class="math inline">\(7\times8=54\)</span>，随后用这个中间结果继续算
+<span
+class="math inline">\(54+2=56\)</span>。第二步加法算对了，但第一步的错误传到了最终答案。</p>
+<p>老师接收「题目 + 学生实际生成的回答」，用
+<code>compute_logprobs()</code> 做前向计算。给第一步的 <code>54</code>
+打分时，老师只依据题目和 <code>7×8=</code> 这段前文。给后面的
+<code>56</code> 打分时，它依据的是学生实际写出的 <code>7×8=54</code>
+和接下来的加法。整条回答可以一次传入，模型的因果掩码让每个位置只依据它之前的内容。老师在每个位置返回的是<strong>它给学生所选
+token
+的对数概率</strong>，因此老师可以给错误的中间结果较低概率，同时在已经写出
+<code>54</code> 的前文下给 <code>54+2=56</code> 较高概率。</p>
+<h4 id="从逐-token-的分数差到反向-kl">2. 从逐 token 的分数差到反向
+KL</h4>
+<p>设 <span class="math inline">\(x\)</span> 是题目，<span
+class="math inline">\(y=(y_1,\ldots,y_T)\)</span>
+是学生生成的回答，<span class="math inline">\(y_{&lt;t}\)</span>
+是学生在第 <span class="math inline">\(t\)</span>
+步之前写出的内容。在同一个前文 <span
+class="math inline">\(x,y_{&lt;t}\)</span> 下，比较两个模型对学生选中的
+<span class="math inline">\(y_t\)</span> 给出的对数概率。</p>
+<p><span class="math display">\[
+d_t=\log \pi_\theta(y_t\mid x,y_{&lt;t})
+    -\log \pi_{\mathrm T}(y_t\mid x,y_{&lt;t}).
+\]</span></p>
+<p><span class="math inline">\(\pi_\theta\)</span> 是学生策略，<span
+class="math inline">\(\pi_{\mathrm T}\)</span>
+是冻结的老师策略。代码把采样得到的逐 token 差值记为
+<code>reverse_kl</code>。整条回答的概率是各步条件概率的乘积，所以取对数后可以逐步相加。</p>
+<p><span class="math display">\[
+D(y)=\sum_{t=1}^{T}d_t
+    =\log \pi_\theta(y\mid x)-\log \pi_{\mathrm T}(y\mid x).
+\]</span></p>
+<p>若要比较「恰好生成这条回答并结束」的概率，把结束 token
+也计入回答。固定一道题，让学生按自己的分布反复采样，对这些回答的 <span
+class="math inline">\(D(y)\)</span> 取期望，就得到这道题的反向
+KL。<strong>OPD
+的目标是让这个期望变小，使学生的生成分布向老师靠近。</strong></p>
+<p><span class="math display">\[
+D_{\mathrm{KL}}\!\left(\pi_\theta(\cdot\mid x)\,\Vert\,\pi_{\mathrm
+T}(\cdot\mid x)\right)
+=\mathbb E_{y\sim\pi_\theta(\cdot\mid x)}[D(y)].
+\]</span></p>
+<p>单个 <span class="math inline">\(d_t\)</span> 或单条回答的 <span
+class="math inline">\(D(y)\)</span> 都可以为负。例如老师给某个 token
+的概率更高时，这一步的 <span class="math inline">\(d_t\)</span>
+就是负数。非负性适用于按学生的完整分布加权得到的理论 KL。脚本日志里的
+<code>opd/reverse_kl_mean</code> 是<strong>本批已采样 token
+的差值均值</strong>，每个 token
+权重相同，因此长回答会贡献更多观测值。</p>
+<h4 id="用示例数字算出每一步的优势">3. 用示例数字算出每一步的优势</h4>
+<p>为了能手算，从学生已写到 <code>7×8=</code>
+的位置开始，把后续回答简化成四个示意步骤。表中的概率是假设值，<code>54</code>、<code>，再加 2 得</code>
+等片段在实际 tokenizer 中可能由多个 token 组成。同步 demo 在真实训练中逐
+token 计算，前面省略的回答位置也会照常打分。</p>
+<table>
+
+<thead>
+<tr>
+<th>学生接下来写了什么</th>
+<th style="text-align: right;">学生采样时的概率</th>
+<th style="text-align: right;">老师给同一选择的概率</th>
+<th style="text-align: right;">对数概率差 <span
+class="math inline">\(d_t=\log(p_{\mathrm{old}}/p_{\mathrm
+T})\)</span></th>
+<th style="text-align: right;">优势 <span
+class="math inline">\(A_t=-d_t\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>写出中间结果 <code>54</code></td>
+<td style="text-align: right;">0.40</td>
+<td style="text-align: right;">0.05</td>
+<td style="text-align: right;">+2.079</td>
+<td style="text-align: right;">−2.079</td>
+</tr>
+<tr>
+<td>接上 <code>，再加 2 得</code></td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">−0.118</td>
+<td style="text-align: right;">+0.118</td>
+</tr>
+<tr>
+<td>写出最终结果 <code>56</code></td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">−0.405</td>
+<td style="text-align: right;">+0.405</td>
+</tr>
+<tr>
+<td>结束回答</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>表中的优势取 <span
+class="math inline">\(\beta=1\)</span>。代码里实际用的是 <span
+class="math inline">\(A_t=-\beta d_t\)</span>，其中 <span
+class="math inline">\(\beta\)</span> 对应
+<code>kl_penalty_coef</code>，控制这项训练信号的大小。比如学生采样时给
+<code>54</code> 的概率是老师的 8 倍，<span
+class="math inline">\(d_t=\log(0.40/0.05)\approx2.079\)</span>，所以
+<span class="math inline">\(A_t\approx-2.079\)</span>。后面的
+<code>56</code> 则是在「已经写了 54，再加
+2」的前文下获得正优势。这个正优势表达的是老师对<strong>这一步选择</strong>的偏好，整道题的正确答案依然是
+58。</p>
+<h4 id="把优势代入-importance-sampling-loss">4. 把优势代入 Importance
+Sampling loss</h4>
+<p>同步 demo
+先用<strong>采样时保存的学生概率</strong>和老师概率算好优势。这批数据做反向传播时，<span
+class="math inline">\(A_t\)</span> 固定，用第 2.1.1 节的 Importance
+Sampling 公式更新当前学生。</p>
+<p><span class="math display">\[
+r_t=\frac{p_{\mathrm{current}}}{p_{\mathrm{old}}},
+\qquad
+\ell_t=-r_t A_t .
+\]</span></p>
+<p>这里的 <span class="math inline">\(r_t\)</span>
+比较的是<strong>当前学生和采样时的学生</strong>。老师概率已经用来计算
+<span class="math inline">\(A_t\)</span>。仍看 <code>54</code>
+这一项，若当前学生也给它 <code>0.40</code>，则 <span
+class="math inline">\(r_t=1\)</span>，loss 约为 <span
+class="math inline">\(+2.079\)</span>。如果当前学生的概率变为
+<code>0.30</code>，则 <span
+class="math inline">\(r_t=0.30/0.40=0.75\)</span>，loss 降到约 <span
+class="math inline">\(+1.560\)</span>。所以，单看这一项，降低
+<code>54</code> 的概率会降低
+loss。正优势的方向相反，整批更新的实际效果由各 token
+的梯度共同决定。</p>
+<p>按同步 demo
+的默认设置，优化器更新学生后，下一轮会用新权重重新采样，再由同一个老师打分并计算新一批优势。这样，学生训练时遇到的前文来自自己实际会写出的回答，包括写错一步后的前文。</p>
+<p><a
+href="experiments/general-opd/readme.md#opd-的核心目标">仓库教程中的 OPD
+核心目标</a> · <a
+href="experiments/general-opd/01-demo-sync.py#L368">同步示例中的优势计算与训练</a></p>
+<h2 id="opd-代码解读">4.2 OPD 代码解读</h2>
+<p>略</p>
+<h1 id="五task05---general-opd-训练实战与对比分析">五、task05 - General
+OPD 训练实战与对比分析</h1>
 
                 
               </div>
