@@ -4,6 +4,33 @@
   
   
   <entry>
+    <title>hugging-infra推理优化</title>
+    <link href="/2026/12/13/hugging-infra%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96/"/>
+    <url>/2026/12/13/hugging-infra%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96/</url>
+    
+    <content type="html"><![CDATA[<h1 id="背景与说明">0、背景与说明</h1><p>此文件中学习引申自开源项目 <ahref="https://github.com/datawhalechina/hugging-infra">hugging-infra</a>。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下五个方向：<ahref="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/model_architecture_and_training/intro.md">模型架构与训练</a>、<ahref="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/post_training_optimization/intro.md">后训练优化</a>、<ahref="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/intro.md">推理优化</a>、<ahref="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/performance_optimization/intro.md">性能优化</a>、<ahref="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/operator_optimization/intro.md">算子优化</a>。</p><p>我此次是“推理优化”这个方向来展开学习的，此博客是自己的学习笔记。其中用一次请求说明计算、缓存和调度中的等待来自哪里，并用相同请求比较优化前后的表现。让学习者对推理优化形成一个初步的概念，学习或走过其中重要或关键操作，其中的内容会链接到hugging-infra教程相关的章节，在这些章节的时候如果觉得需要补充其他知识，可以根据需要查找与阅读其他兄弟章节的内容，将“推理优化”方向本身要求的最小学习内容吃透、完成课后的作业并按要求打卡。这样可以为继续深入掌握推理优化相关内容做好准备。</p><h1 id="task0-推理优化的前置任务">1、task0-推理优化的前置任务</h1><p>task0的相关描述如：<ahref="https://github.com/datawhalechina/hugging-infra/issues/259">hugging-infra推理优化 | 不同基础学习者的前置任务</a>所述。其中按学习者基础的不同划分了几个不同档，自己应该属于B档。以下将对B档对应的内容进行学习与记录。有需要也会记录A档中一些基础知识。</p>]]></content>
+    
+    
+    <categories>
+      
+      <category>AI-Infra</category>
+      
+    </categories>
+    
+    
+    <tags>
+      
+      <tag>hugging-infra</tag>
+      
+      <tag>推理优化</tag>
+      
+    </tags>
+    
+  </entry>
+  
+  
+  
+  <entry>
     <title>langchain与langgraph异同与选型</title>
     <link href="/2026/12/07/langchain%E4%B8%8Elanggraph%E5%BC%82%E5%90%8C%E4%B8%8E%E9%80%89%E5%9E%8B/"/>
     <url>/2026/12/07/langchain%E4%B8%8Elanggraph%E5%BC%82%E5%90%8C%E4%B8%8E%E9%80%89%E5%9E%8B/</url>
