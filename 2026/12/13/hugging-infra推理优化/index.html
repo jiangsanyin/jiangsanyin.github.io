@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-14T02:50:45.440Z">
+<meta property="article:modified_time" content="2026-12-14T03:49:40.350Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -237,7 +237,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          3.1k 字
+          3.5k 字
         
       </span>
     
@@ -248,7 +248,7 @@
         
         
         
-          26 分钟
+          30 分钟
         
       </span>
     
@@ -508,6 +508,40 @@ TPOT 可能几乎没什么下降，超出上限很可能上升。
 同一张卡每轮产出的 token
 更多，即使每轮花的时间也更长，所有用户合计每秒拿到的 token
 仍可能增加。</p>
+<h1 id="task0推理请求与测量基线">2、Task0·推理请求与测量基线</h1>
+<h2 id="重点内容">2.1 重点内容</h2>
+<h2 id="教程作业打卡">2.2 教程作业打卡</h2>
+<h3 id="最小打卡">2.2.1 最小打卡</h3>
+<p>最小打卡对应 01 请求链路与指标、Part 02 · INF-REQUEST-LIFECYCLE。</p>
+<p>（1）用自己的话（或画图）说明一个请求依次经过哪些阶段： 到达 → 排队 →
+输入准备 → Prefill → Decode → 结束（完成 / 取消 / 超时 /
+失败），并标出"第一个输出 token"出现在哪两个阶段之间。<br />
+*** <img
+src="https://files.seeusercontent.com/2026/12/14/7lEj/20261214110343716.png" srcset="/img/loading.gif" lazyload /></p>
+<p>"第一个输出 token"出现在上图中的“Prefill”与“Decode: Token
+2”这两个阶段之间。</p>
+<p>（2）某同学交上来一条请求记录：0 ms 到达，10 ms 准入，20 ms
+输入就绪，15 ms 返回首个 token，之后 30 / 45 / 60 ms 各返回 1 个
+token，55 ms 请求结束。<br />
+① 这条记录有两处不可能发生，请指出并说明原因。<br />
+② 已知实际情况是：Prefill 耗时 40 ms；首 token 之后每 15 ms 返回 1 个
+token，共 4 个 token；最后一个 token 返回 5 ms
+后请求结束。请写出修正后的记录，计算 TTFT、TPOT、E2E，并判断首 token
+之前哪一段耗时最长。<br />
+*** 2.1）两处不可能发生的记录： 第一处：“20 ms 输入就绪，15 ms 返回首个
+token”，返回首个token的时间一定在输入就绪之后。 第二处：“之后 30 / 45 /
+60 ms 各返回 1 个 token，55 ms
+请求结束”，返回最后一个token之后（还有相关动作如释放资源），请求才能正常结束。
+2.2）修正后的记录：0 ms 到达，10 ms 准入，20 ms 输入就绪，60 ms Prefill
+完成（严格来说，Prefill阶段包含计算首token候选分数，修正后的记录将生成首token也算在Prefill过程中）、之后
+75 / 90 / 105 ms 各返回 1 个 token，110 ms 请求结束。 <img
+src="https://files.seeusercontent.com/2026/12/14/B8pc/20261214112248942.png" srcset="/img/loading.gif" lazyload />
+根据上图中内容，可以得知：TTFT、TPOT、E2E
+分别为：60ms、15ms、110ms。首Token之前Prefill过程耗时最长。</p>
+<p>（3）运行 Part 02 · INF-REQUEST 推理请求生命周期 Notebook，补全 TODO
+1–4，贴出测试通过的截图。</p>
+<h3 id="学有余力增项1">2.2.2 学有余力增项1</h3>
+<h3 id="学有余力增项2">2.2.3 学有余力增项2</h3>
 
                 
               </div>
