@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-15T08:53:27.100Z">
+<meta property="article:modified_time" content="2026-12-15T15:51:15.940Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          5.8k 字
+          11k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          49 分钟
+          91 分钟
         
       </span>
     
@@ -707,7 +707,8 @@ target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-i
 <h4 id="同一层在-prefill-和-decode-时工作量有什么变化">同一层在 Prefill
 和 Decode 时，工作量有什么变化？</h4>
 <p>可以把送进一层的数据想成一张表。<strong>每行对应一个本轮要处理的词元位置，每列对应一个特征</strong>。如果本轮处理
-(T) 个位置，每个位置的隐藏宽度为 (D)，输入矩阵的形状就是 (TD)。</p>
+<em>T</em> 个位置，每个位置的隐藏宽度为 <em>D</em>，输入矩阵的形状就是
+<em>T</em> × <em>D</em>。</p>
 <p>假设一个请求有 <strong>512 个输入词元</strong>：</p>
 <table>
 
@@ -778,7 +779,367 @@ href="/Users/jsy/Dev/oss/hugging-infra/01_Hardware_Math_and_Systems/03_GPU_Archi
 </tr>
 </tbody>
 </table>
+<h3 id="注意力分块分块预填充与前缀缓存">3.1.2
+注意力分块、分块预填充与前缀缓存</h3>
+<p>沿用上一节的例子。假设用户甲正在看机器人逐字回复，用户乙这时提交了一篇
+512 个词元的长文。同样面对这段长输入，可以从三个地方减少开销。</p>
+<h4 id="注意力分块让-gpu-少搬数据">注意力分块让 GPU 少搬数据</h4>
+<p>注意力要为词元之间的关系打分。一种直接的做法是先把整张分数表写入显存，再读回来做
+Softmax 和加权求和。输入越长，这张表越大，来回读写的开销也越大。</p>
+<p><strong>FlashAttention 把分数表切成小块，边算边合并。</strong>
+每算完一块，只保留合并结果需要的统计量，包括当前的最大分数、Softmax
+的归一化分母和输出的加权累积量。处理完所有块，就得到这一轮的注意力输出，省去了把整张分数表写回显存再读出来的过程。想看这些统计量怎样逐块更新，可以做
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/20_FlashAttention_Sim.ipynb">Part
+02 · 20 FlashAttention 模拟</a>。</p>
+<h4 id="分块预填充让长输入分几轮处理">分块预填充让长输入分几轮处理</h4>
+<p>如果乙的 512
+个输入词元占了很长的一轮，正在看回答的甲可能要多等一会儿才看到下一个词元。<strong>分块预填充把长输入分到多个服务轮次里。</strong>
+例如，每轮安排乙的输入推进 128
+个词元，同时给甲的解码留出执行机会。乙的整篇文章仍要处理完才能拿到首个输出词元，所以比较时要同时看甲的输出间隔和乙的首词元延迟。</p>
+<h4 id="前缀缓存让相同的开头少算一次">前缀缓存让相同的开头少算一次</h4>
+<p>如果之后又有人提交同一篇文章，只换了末尾的问题，引擎可以从输入开头匹配相同的词元。<strong>只要这段前缀的
+KV
+仍在缓存里，且满足复用条件，就可以直接取用，再计算新问题对应的后缀。</strong>
+这里省下的是已经做过的预填充计算。</p>
+<p>遇到长输入导致等待时，先看时间花在排队还是预填充。如果主要耗时出在注意力内部，检查
+PyTorch
+的缩放点积注意力接口（SDPA）实际用了哪个后端，并比较内核耗时。如果新来的长文让已有回答停顿，就看服务每轮怎样安排预填充和解码。如果相同开头反复出现，就记录有多少输入词元命中了缓存。<strong>首词元延迟（TTFT）反映的是用户总共等了多久。</strong>
+要解释它为什么变化，还得看上述哪一段工作或等待实际变少了。</p>
+<h3 id="稠密前馈怎样形成三次投影">3.1.3 稠密前馈怎样形成三次投影？</h3>
+<p>上一节看的是注意力怎样处理一段输入。注意力把不同位置的信息汇到各个词元上，接下来的<strong>前馈网络（FFN）</strong>则逐个变换词元自身的特征。稠密前馈中，每个词元都经过同一套前馈网络。以
+LLaMA 使用的 SwiGLU 为例，一次前馈包含三次矩阵乘法。</p>
+<h4
+id="前两次投影并排算第三次把结果投回原宽度">前两次投影并排算，第三次把结果投回原宽度</h4>
+<p>沿用前面的记法，输入 <code>X</code> 有 <em>T</em>
+行，每行是一个词元的表示，宽度为 <em>D</em>。设前馈的中间宽度为
+<em>F</em>。忽略偏置，计算过程如下。</p>
+<table>
+
+<thead>
+<tr>
+<th>投影</th>
+<th>做什么</th>
+<th>矩阵形状</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>第一次，门控投影</strong></td>
+<td>用权重 <code>Wg</code> 将 <code>X</code> 投影到门控分支，再做
+SiLU，得到调节另一分支的值。</td>
+<td><em>T</em> × <em>D</em> → <em>T</em> × <em>F</em></td>
+</tr>
+<tr>
+<td><strong>第二次，上投影</strong></td>
+<td>用权重 <code>Wu</code> 将同一个 <code>X</code>
+投影到另一条分支，得到待调节的特征。</td>
+<td><em>T</em> × <em>D</em> → <em>T</em> × <em>F</em></td>
+</tr>
+<tr>
+<td><strong>第三次，下投影</strong></td>
+<td>将前两条分支的结果逐元素相乘，再用权重 <code>Wd</code>
+把乘积投回原来的特征宽度。</td>
+<td><em>T</em> × <em>F</em> → <em>T</em> × <em>D</em></td>
+</tr>
+</tbody>
+</table>
+<p>写成计算步骤就是下面这样。<code>@</code> 表示矩阵乘法，<code>⊙</code>
+表示把两个同形状矩阵中相同位置的元素相乘。</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><code class="hljs text">G = X @ Wg<br>U = X @ Wu<br>H = SiLU(G) ⊙ U<br>FFN(X) = H @ Wd<br></code></pre></td></tr></table></figure>
+<p>SiLU 的定义是
+<code>SiLU(z) = z × sigmoid(z)</code>。<code>SiLU(G)</code>
+给出每个位置的门控值，和 <code>U</code>
+对应位置的值相乘，得到门控后的中间结果
+<code>H</code>。前两次投影都直接读取
+<code>X</code>，算出两路结果后才汇合。整个过程的行数都是
+<em>T</em>，变化的是每个词元的特征宽度。</p>
+<h4
+id="融合门控与乘法省掉一次中间结果的往返">融合门控与乘法，省掉一次中间结果的往返</h4>
+<p>这里说的乘法是 <code>H = SiLU(G) ⊙ U</code>
+里的<strong>逐元素乘法</strong>。<code>H @ Wd</code>
+是后续的下投影。</p>
+<ul>
+<li><strong>分开执行</strong>时，一个 GPU 内核先计算
+<code>SiLU(G)</code> 并把整份结果写回显存。另一个内核再读出它，与
+<code>U</code> 逐元素相乘，写出 <code>H</code>。</li>
+<li><strong>融合执行</strong>时，同一个 GPU
+内核每算出一个门控值，就直接乘上 <code>U</code>
+对应位置的值，再把乘积写入 <code>H</code>。这样省掉了
+<code>SiLU(G)</code> 的中间写回和读取，也减少了一次内核启动。</li>
+</ul>
+<p>公式给出了要算什么，融合体现在 GPU
+把哪些步骤放进同一个内核。前后的矩阵投影能否进一步合并，还取决于具体实现和硬件资源。</p>
+<p>当 <em>T</em> 很小，例如单条请求逐词元解码时，一次计算可能很短，CPU
+提交任务和 GPU 启动内核的时间就可能占较大比例。当 <em>T</em>
+增大，例如一次处理一段长输入时，矩阵乘法的效率和中间结果的读写开销也会变化。评估融合时，可以在相同输入和形状下对照<strong>完整
+FFN</strong>
+的耗时，再看它给预填充或解码带来多大改善。归一化、残差相加等相邻的小操作，也可以用同样的思路判断是否值得融合。</p>
+<h3 id="moe-怎样把一批词元分给不同专家">3.1.4 MoE
+怎样把一批词元分给不同专家？</h3>
+<p>上一节的稠密前馈网络（FFN）用同一套权重处理每个词元。<strong>混合专家（MoE）</strong>在前馈子层放了多套各有权重的
+FFN，每一套叫一个专家。一个词元只经过路由器为它选中的几个专家。</p>
+<h4
+id="先按词元选专家再把要用同一套权重的行放在一起">先按词元选专家，再把要用同一套权重的行放在一起</h4>
+<p>这里的「一行」是一个词元在当前层的隐藏向量，它已经带有前面注意力汇入的上下文信息。路由器根据这行向量给专家打分。以
+<strong>Top-2</strong>
+为例，每个词元选两位专家，并得到两路输出各自的权重。同一句话里，不同词元可以选不同的专家。</p>
+<p>假设本轮有 A、B、C 三个词元，路由结果如下。</p>
+<table>
+<thead>
+<tr>
+<th>原来的词元行</th>
+<th>路由器选中的专家</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>专家 0、专家 2</td>
+</tr>
+<tr>
+<td>B</td>
+<td>专家 1、专家 2</td>
+</tr>
+<tr>
+<td>C</td>
+<td>专家 0、专家 2</td>
+</tr>
+</tbody>
+</table>
+<p>直接按 A、B、C
+的顺序执行，同一个专家可能被分开调用多次。执行器可以按专家重新排好这些行，让专家
+0 一起算 <strong>A、C</strong>，专家 1 算 <strong>B</strong>，专家 2
+一起算 <strong>A、B、C</strong>。这样，原来的一批三行变成了大小分别为
+<strong>2、1、3</strong>
+的三个专家批次。同一专家拿到的多行可以一起乘它的权重。一个词元选了两个专家，就会参与两次专家计算。</p>
+<h4
+id="固定专家选择固定的是这一轮的路由结果">「固定专家选择」固定的是这一轮的路由结果</h4>
+<p>在这个例子里，<strong>每个词元选中了谁，以及各路输出占多大权重，都沿用路由器给出的结果</strong>。执行器可以把
+A 的两份计算分别排进专家 0 和专家 2 的批次，并记住这两份输出最后都要回到
+A
+那一行。这样就能单独比较，把同一专家的输入凑在一起后，计算效率有没有变化。</p>
+<p>如果为了均衡负载，把 A 原来交给专家 2 的那份改派给专家 1，A
+就会用到另一套权重，输出也可能改变。换到下一批词元时，路由器会根据新的输入重新选择专家。</p>
+<h4
+id="算完以后按原位置把两路结果加回来">算完以后，按原位置把两路结果加回来</h4>
+<p>分组时，执行器会随每份输入保留<strong>原词元的位置</strong>和<strong>这一路的路由权重</strong>。例如，A
+给专家 0 和专家 2 的权重分别是 0.7 和 0.3。等两位专家算完，就用「0.7 ×
+专家 0 对 A 的输出 + 0.3 × 专家 2 对 A 的输出」得到 A 的前馈结果。B、C
+也按同样的方法合并，最后恢复成原来的 A、B、C 三行。</p>
+<h4 id="为什么同样是-16-个词元耗时还会不同">为什么同样是 16
+个词元，耗时还会不同？</h4>
+<p>假设模型有 8 个专家，每个词元选 2 个。本轮只有 1
+个词元时，两位被选中的专家各算 1 行。本轮有 16 个词元时，一共有 32
+次专家分配。如果分得均匀，8 位专家各算 4
+行。如果所有词元都选中同两位专家，这两位各算 16
+行，其余专家本轮不执行。</p>
+<p>这两种分法的分配次数相同，实际调用的专家数和矩阵行数却不同。<strong>测完整的
+MoE 前馈时，要把分组、专家计算和加权恢复的时间都算进去。</strong>
+每个词元只执行选中的专家，省下的是其余专家的计算。如果全部专家权重都已加载到显存，本轮没被选中的专家仍会占用显存。</p>
+<p>可以对照 <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/02_PyTorch_Algorithms/inf_moe_execution_flow.svg">固定路由下的专家分组图</a>，再用
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-MOE-EXECUTION_MoE_Inference_Dispatch_and_Expert_Execution.ipynb">Part
+02 · MoE 专家执行 Notebook</a> 跟一遍分组到恢复的过程。</p>
+<h3 id="融合与分派怎样决定实际执行什么">3.1.5
+融合与分派怎样决定实际执行什么？</h3>
+<p>在 3.1.3 里，SwiGLU 的 SiLU
+和逐元素乘法可以分两次执行，也可以放进同一个 GPU
+内核。这里的<strong>融合</strong>是把相邻的操作合在一起执行，省去一些中间结果的写回和读取。<strong>分派</strong>是为同一个操作选择一种具体的实现，也就是决定实际调用哪个后端。</p>
+<p>以前面提到的
+SDPA（缩放点积注意力）为例，代码里看起来是同一次接口调用。输入的形状、数据类型、掩码或设备发生变化时，实际执行的可能是
+FlashAttention，也可能是通用实现。要确认走的是哪条路径，可以查看运行轨迹里的内核名称、调用次数，以及中间数据的读写。</p>
+<h4
+id="编译融合省下的时间多久能抵消准备开销">编译融合省下的时间，多久能抵消准备开销？</h4>
+<p>把残差相加、RMSNorm 和 SwiGLU 放在一起看。RMSNorm
+会根据一个词元各特征的均方根对它的特征做归一化，再乘上训练学到的缩放系数。如果这些操作分开执行，前一步写出的中间结果往往要由后一步再读回来。编译器有时能把其中几个操作合进一个内核，减少数据搬运和启动次数。</p>
+<p>编译也需要准备时间。编译器如果只能抓住一部分操作，就会在断点处分段执行，这叫<strong>图中断</strong>。分段会影响哪些操作能合在一起。测量时，可以分别记录<strong>首次准备时间</strong>和<strong>稳态耗时</strong>，也就是准备好后每次重复执行所花的时间，并查看编译后实际运行了哪些内核。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-EXECUTION-DISPATCH_Inference_Fusion_and_Backend_Dispatch.ipynb">Part
+02 · 推理融合与后端分派</a></p>
+<p>假设逐算子执行一个片段要 <strong>1 ms</strong>，编译后每次只要
+<strong>0.6 ms</strong>，首次却要额外花 <strong>200 ms</strong>
+做准备。这是一组用来说明原理的数字。每次省 0.4 ms，要跑到第 <strong>500
+次</strong>才刚好抵消 200 ms 的准备成本。</p>
+<table>
+<thead>
+<tr>
+<th>同一片段重复执行的次数</th>
+<th style="text-align: right;">逐次执行总耗时</th>
+<th style="text-align: right;">编译后总耗时（含额外准备）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100 次</td>
+<td style="text-align: right;">100 ms</td>
+<td style="text-align: right;">260 ms</td>
+</tr>
+<tr>
+<td>500 次</td>
+<td style="text-align: right;">500 ms</td>
+<td style="text-align: right;">500 ms</td>
+</tr>
+<tr>
+<td>1,000 次</td>
+<td style="text-align: right;">1,000 ms</td>
+<td style="text-align: right;">800 ms</td>
+</tr>
+</tbody>
+</table>
+<p>还要看这一小段在整次前向里占多少。如果一次前向原来是 10 ms，只有其中
+1 ms 的片段降到 0.6 ms，整次前向的稳态耗时就从 10 ms 降到 9.6
+ms。<strong>片段耗时下降 40%，整次前向耗时下降 4%。</strong>
+用户还要等排队、输入处理和结果返回，所以最后要用完整请求的计时确认实际收益。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/forward_setup_amortization_zh.svg">准备成本与重复次数对照图</a></p>
+<h4 id="cuda-graph-让-cpu-少一次次提交任务">CUDA Graph 让 CPU
+少一次次提交任务</h4>
+<p>如果 GPU 上每个内核很快做完，两个内核之间仍有等待，可以检查 CPU
+提交任务的开销。<strong>CUDA Graph 可以先记录一串符合条件的 GPU
+操作，再把整串操作重放。</strong> 这样 CPU
+可以少逐个提交内核。融合能减少内核数量和中间读写，Graph
+重放能减少提交开销，两种方法可以一起用。</p>
+<p>重放时，GPU
+执行的结构和引用的内存地址要满足捕获条件。可以在同一块输入缓冲区里更新数据，再重放已记录的操作。遇到不同输入长度或批量时，可能要把相近形状分到同一组、填充到固定尺寸，或为不同尺寸各准备一张图。这些做法也会增加一些计算、显存占用或排队时间。</p>
+<p>教程的 CUDA Graph 实验可以先做 Step 1–3 的 CPU
+筛查。如果运行轨迹确实显示提交间隙明显，再在 GPU
+上用固定形状对比逐次提交和重放，核对换一批输入后的输出是否正确，并分别计时捕获和稳态重放。以后改了
+KV 缓存的组织方式或批次大小，还要重新确认哪些请求能复用已捕获的图。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/04_CUDA_and_System_Optimization/11_CUDA_Graph_and_JIT_Compile.ipynb">Part
+04 · 11 CUDA Graph 与 JIT 编译</a></p>
+<h4 id="看到哪种现象就测哪一段">看到哪种现象，就测哪一段</h4>
+<table>
+
+<thead>
+<tr>
+<th>看到的现象</th>
+<th>怎么做对照</th>
+<th>重点看什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>注意力内部耗时长，中间结果读写多</td>
+<td>对比显式注意力和实际选中的 SDPA 后端</td>
+<td>输出是否一致、内核耗时和峰值显存</td>
+</tr>
+<tr>
+<td>归一化、门控等小操作多</td>
+<td>对比分开执行和编译融合</td>
+<td>图中断、内核启动次数、首次准备和稳态耗时</td>
+</tr>
+<tr>
+<td>GPU 每段算得很快，中间却常等 CPU 提交</td>
+<td>用同一套计算对比逐次提交和 CUDA Graph 重放</td>
+<td>输入更新后输出是否正确、捕获成本、重放耗时和能复用的形状</td>
+</tr>
+<tr>
+<td>MoE 的专家矩阵很小，调用次数多</td>
+<td>固定专家选择，对比逐词元处理和按专家分组</td>
+<td>每位专家处理多少行、分组和合并用了多久</td>
+</tr>
+<tr>
+<td>层内计算快了，用户还是等很久</td>
+<td>用同一批请求复测</td>
+<td>排队时间、缓存命中、每轮如何安排请求，以及完整请求耗时</td>
+</tr>
+</tbody>
+</table>
+<p>这一节主要看<strong>一轮前向能省多少时间</strong>。普通解码每轮要等当前词元选出来，下一轮才知道该读入什么。如果还想减少大模型为整段回答执行的轮数，就可以接着看投机解码，在比较收益时把草稿生成和核验的时间也算进去。</p>
+<p>先确认实际执行了哪些内核，再用目标负载做配对复测。需要深入修改分块或内核时，可进入算子优化专题。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/07_benchmark_and_decision.md">端到端基准与决策</a>
+· <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/operator_optimization/intro.md">算子优化</a></p>
 <h2 id="教程作业打卡-1">3.2 教程作业打卡</h2>
+<p>https://github.com/datawhalechina/hugging-infra/issues/362</p>
+<h3 id="最小打卡-1">3.2.1 最小打卡</h3>
+<p>（1）用自己的话（或画图）说明 LLaMA 一层 Decoder Block
+的执行顺序：RMSNorm → Attention → 残差 → RMSNorm → MLP（SwiGLU）→
+残差。为什么 Prefill 一次处理很多 token 比较"划算"，而 Decode
+更容易受显存读写速度的限制？<br />
+*** <img
+src="https://files.seeusercontent.com/2026/12/15/rQz2/20261215215701319.png" srcset="/img/loading.gif" lazyload
+alt="LLaMA2模型构架示意图" /> Prefill 一次处理很多 token
+比较"划算"是因为：Prefill 操作是以矩阵为基础进行计算的
+，更多Token意味首输入矩阵的行数更大，Prefill的效率更高。 Decode
+更容易受显存读写速度的限制是因为：Decode
+的过程需要从显存中读取数据（模型权重、KV缓存等），每一次Docode就往KV缓存中续增一行数据，经过多次Decode后显存中需要缓存的KV数据越来越多，读写的成本也越大。</p>
+<p>（2）某请求的 TTFT 为 60 ms，其中排队和输入准备共 20 ms，Prefill 40
+ms。Prefill 内部：Attention 25 ms，MLP 10 ms，其他 5 ms。某同学改用
+FlashAttention 后，报告了以下四条结论：<br />
+输入从 1000 token 增加到 2000 token 时，Attention
+分数矩阵只会翻倍；<br />
+Attention 耗时降到了 13 ms；<br />
+KV Cache 占用的显存因此减少了一半；<br />
+输出结果和原来明显不同，说明算法变了。<br />
+① 其中有三条结论不可能成立，请指出并说明原因。<br />
+② 只保留成立的那一条，计算新的 Prefill 时间和 TTFT。<br />
+*** ① 凭自己目前掌握的知识来看，“Attention 耗时降到了 13
+ms；”这条结论之外的三条结论应该都是不成立的。至于原因，我使用的是排除法，因为减少了一个一次写显存、读显存的过程，Attention
+耗时最有可能降低。 经过询问GPT，对其他三条结论判定为错误的解释如下：</p>
+<p>FlashAttention的简单解释： <strong>FlashAttention 是一种在 GPU
+上高效计算注意力的方法。</strong> 它仍然用 Q、K 打分，再通过 Softmax 给
+V 加权。它省下的主要是<strong>中间结果在显存里的来回读写</strong>。
+以前面 512 个词元的 Prefill 为例。直接计算时，一个注意力头可以先生成一张
+<strong>512 × 512 的分数表</strong>，写入显存，再读回来做 Softmax
+和加权求和。输入越长，这张表就越大。 FlashAttention 把这张表分成小块，在
+GPU 芯片上<strong>边算边合并</strong>。每算完一块，就更新 Softmax
+所需的统计量和已经累计的加权结果。所有块处理完后，会得到同一套注意力公式的结果，只有浮点舍入可能带来细微差异。这样就省去了把整张分数表写入显存再读回来的过程。
+放回刚才的教程里看，<strong>SDPA 是调用的接口，FlashAttention
+是这个接口在条件合适时可以选用的一种执行实现。</strong>
+（FlashAttention详细实现机制有待进一步学习）</p>
+<table>
+
+<thead>
+<tr>
+<th>原结论</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入从 1,000 增加到 2,000 个 token，Attention 分数矩阵只会翻倍</td>
+<td>分数表的行数和列数都翻倍了。从 <strong>1,000 × 1,000</strong> 变成
+<strong>2,000 × 2,000</strong>，完整分数表的元素数是原来的 <strong>4
+倍</strong>。FlashAttention
+分块计算，可以省去把整张表存入显存的开销。</td>
+</tr>
+<tr>
+<td>KV Cache 占用的显存因此减少了一半</td>
+<td>省下来的是<strong>注意力分数等临时中间结果</strong>占用的显存。KV
+Cache 保存的是后续解码还要用的 K 和 V。如果缓存的词元数、KV
+头数和存储精度相同，KV Cache 本体的大小就相同。</td>
+</tr>
+<tr>
+<td>输出结果明显不同，说明算法变了</td>
+<td>FlashAttention
+改变了<strong>计算和读写的顺序</strong>，仍按同一套注意力公式计算。浮点舍入可能造成细微差异。若最终生成的文字明显不同，应先在相同输入和掩码下比较注意力输出，再检查采样设置；生成文本的差异本身不足以证明注意力公式变了。</td>
+</tr>
+</tbody>
+</table>
+<p>② 按照“Attention 耗时降到了 13
+ms；”，结合其余观察记录，知道新的Prefill时间是(13+10+5)ms=28ms，新的TTFT=(20+13+10+5)ms=48ms。</p>
+<p>（3）运行 Part 02 · 05（TODO 1–3）和 Part 02 · 20（TODO
+1–4），分别贴出测试通过的截图。 *** <img
+src="https://files.seeusercontent.com/2026/12/15/u4lO/20261215235006520.png" srcset="/img/loading.gif" lazyload
+alt="image.png" /> 02_PyTorch_Algorithms/05_LLaMA3_Block_Tutorial.ipynb
+中修改的细节比较简单，可以自行写出。
+02_PyTorch_Algorithms/20_FlashAttention_Sim.ipynb
+中修改的细节暂未搞明白由来。</p>
+<p><strong>学习笔记：两次残差更新为什么用
+<code>hidden_states = hidden_states + ...</code>？</strong> 在 PyTorch
+里，<code>hidden_states += delta</code> 会直接改写原张量。用
+<code>hidden_states = hidden_states + delta</code>
+时，加法会生成新张量，再把变量指向这个结果。拿测试里的数字来说，输入
+<code>x</code> 的元素一开始是 1，Attention 加 2 得到 3，MLP 再加 3 得到
+6，也就是 <strong>1 → 3 → 6</strong>。两行都用 <code>+=</code>
+时，函数外面的 <code>x</code> 也会被改成 6。测试在函数返回后才用
+<code>x + 2</code> 算期望值，此时算出来是 8，和 MLP 实际收到的 3
+对不上。<strong>即使只把第二行改成
+<code>+=</code>，反向传播也会报错。</strong>
+第二个归一化模块在前向时用的是第一次残差更新后的张量，PyTorch
+需要留着它来计算缩放参数的梯度。第二次残差如果原地加，就会把这份张量改掉，错误会在调用
+<code>backward()</code> 时暴露出来。</p>
 <h1 id="task2">4、Task2·</h1>
 <h2 id="重点内容-2">4.1 重点内容</h2>
 <h2 id="教程作业打卡-2">4.2 教程作业打卡</h2>
