@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-14T15:06:27.070Z">
+<meta property="article:modified_time" content="2026-12-15T03:49:07.840Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          4.6k 字
+          4.8k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          39 分钟
+          41 分钟
         
       </span>
     
@@ -315,9 +315,12 @@ target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-i
 <p>我此次是“推理优化”这个方向来展开学习的，此博客是自己的学习笔记。其中用一次请求说明计算、缓存和调度中的等待来自哪里，并用相同请求比较优化前后的表现。让学习者对推理优化形成一个初步的概念，学习或走过其中重要或关键操作，其中的内容会链接到
 hugging-infra
 教程相关的章节，在这些章节的时候如果觉得需要补充其他知识，可以根据需要查找与阅读其他兄弟章节的内容，将“推理优化”方向本身要求的最小学习内容吃透、完成课后的作业并按要求打卡。这样可以为继续深入掌握推理优化相关内容做好准备。</p>
+<p>项目中有对使用到的术语进行做归档：<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/glossary.md">推理优化专题术语表</a>
+。</p>
 <h2 id="学习环境">0.2 学习环境</h2>
 <p>Linux环境（优先使用）： <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><code class="hljs text">OS: Ubuntu 20.04.3 LTS<br>Python: py31213<br>GPU: NVIDIA A40 * 1<br>NVIDIA 驱动：575.57.08<br>显存: 46GB<br>磁盘: 80+ GB<br>网络: 能访问ModelScope。访问HuggingFace时需要配置hf_mirror<br></code></pre></td></tr></table></figure></p>
-<p>MacOS环境： <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">OS: macOS 27.2.1<br>芯片: Apple M3<br>Python: <br>GPU: 无 <br>磁盘: 300+ GB<br>网络: 能访问HuggingFace/ModelScope<br></code></pre></td></tr></table></figure></p>
+<p>MacOS环境： <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><code class="hljs text">OS: macOS 27.2.1<br>芯片: Apple M3<br>Python: py31213<br>GPU: 无 <br>磁盘: 300+ GB<br>网络: 能访问HuggingFace/ModelScope<br></code></pre></td></tr></table></figure></p>
 <h1 id="task前置任务">1、task前置任务</h1>
 <p>task0的相关描述如：<a
 target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/issues/259">hugging-infra
@@ -510,6 +513,18 @@ TPOT 可能几乎没什么下降，超出上限很可能上升。
 更多，即使每轮花的时间也更长，所有用户合计每秒拿到的 token
 仍可能增加。</p>
 <h1 id="task0推理请求与测量基线">2、Task0·推理请求与测量基线</h1>
+<p><strong>最小学习</strong><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/01_request_path_and_metrics.md">01
+请求链路与指标</a>； <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-REQUEST-LIFECYCLE_Inference_Request_Lifecycle.ipynb">Part
+02 · INF-REQUEST-LIFECYCLE 推理请求生命周期与核心指标</a>；</p>
+<p><strong>扩展学习</strong><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/66_Inference_Performance_Comparison.ipynb">Part
+02 · 66 单卡推理测量基线</a> <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/nano_vllm_request_walkthrough.md#request-entry">nano-vLLM
+请求入口</a></p>
 <p>先看下单个请求处理的生命周期： <img
 src="https://files.seeusercontent.com/2026/12/14/zNh5/20261214224103672.png" srcset="/img/loading.gif" lazyload
 alt="image.png" /></p>
@@ -656,12 +671,45 @@ src="https://files.seeusercontent.com/2026/12/14/B8pc/20261214112248942.png" src
 src="https://files.seeusercontent.com/2026/12/14/Lmx1/20261214120634103.png" srcset="/img/loading.gif" lazyload /></p>
 <h3 id="学有余力增项1">2.2.2 学有余力增项1</h3>
 <h3 id="学有余力增项2">2.2.3 学有余力增项2</h3>
-<h1 id="task1">3、Task1·</h1>
+<h1
+id="task1模型前向融合与执行分派">3、Task1·模型前向、融合与执行分派</h1>
+<p><strong>最小学习</strong><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/02_prefill_and_attention_kernel.md">02
+模型前向与计算执行</a><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/05_LLaMA3_Block_Tutorial.ipynb">Part
+02 · 05 LLaMA3 Block 教程</a><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/20_FlashAttention_Sim.ipynb">Part
+02 · 20 FlashAttention 模拟</a></p>
+<p><strong>扩展学习</strong><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-EXECUTION-DISPATCH_Inference_Fusion_and_Backend_Dispatch.ipynb">Part
+02 · INF-EXECUTION-DISPATCH 推理融合与后端分派</a>；<br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/feat/part2_refine/04_CUDA_and_System_Optimization/11_CUDA_Graph_and_JIT_Compile.ipynb">Part
+04 · 11 CUDA Graph 与 JIT 编译</a><br />
+<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/nano_vllm_request_walkthrough.md#model-forward">nano-vLLM
+模型执行</a></p>
+<h2 id="重点内容-1">3.1 重点内容</h2>
+<h2 id="教程作业打卡-1">3.2 教程作业打卡</h2>
 <h1 id="task2">4、Task2·</h1>
+<h2 id="重点内容-2">4.1 重点内容</h2>
+<h2 id="教程作业打卡-2">4.2 教程作业打卡</h2>
 <h1 id="task3">5、Task3·</h1>
+<h2 id="重点内容-3">5.1 重点内容</h2>
+<h2 id="教程作业打卡-3">5.2 教程作业打卡</h2>
 <h1 id="task4">6、Task4·</h1>
+<h2 id="重点内容-4">6.1 重点内容</h2>
+<h2 id="教程作业打卡-4">6.2 教程作业打卡</h2>
 <h1 id="task5">7、Task5·</h1>
+<h2 id="重点内容-5">7.1 重点内容</h2>
+<h2 id="教程作业打卡-5">7.2 教程作业打卡</h2>
 <h1 id="task6">8、Task6·</h1>
+<h2 id="重点内容-6">8.1 重点内容</h2>
+<h2 id="教程作业打卡-6">8.2 教程作业打卡</h2>
 
                 
               </div>
