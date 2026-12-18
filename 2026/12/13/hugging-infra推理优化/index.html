@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-15T15:51:15.940Z">
+<meta property="article:modified_time" content="2026-12-18T16:34:43.460Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          11k 字
+          19k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          91 分钟
+          157 分钟
         
       </span>
     
@@ -527,7 +527,7 @@ target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-i
 请求入口</a></p>
 <p>先看下单个请求处理的生命周期： <img
 src="https://files.seeusercontent.com/2026/12/14/zNh5/20261214224103672.png" srcset="/img/loading.gif" lazyload
-alt="image.png" /></p>
+alt="单个请求处理的生命周期（图来自hugging-infra）" /></p>
 <h2 id="重点内容">2.1 重点内容</h2>
 <h3 id="项目中概念解释">2.1.1 项目中概念解释</h3>
 <h4 id="请求链路中常用指标">2.1.1.1 请求链路中常用指标</h4>
@@ -584,8 +584,9 @@ alt="image.png" /></p>
 <figure>
 <img
 src="https://files.seeusercontent.com/2026/12/14/dTm9/20261214225032466.png" srcset="/img/loading.gif" lazyload
-alt="image.png" />
-<figcaption aria-hidden="true">image.png</figcaption>
+alt="单个推理请求处理生命周期中关键时间节点（图来自hugging-infra）" />
+<figcaption
+aria-hidden="true">单个推理请求处理生命周期中关键时间节点（图来自hugging-infra）</figcaption>
 </figure>
 <h4 id="一轮执行批次中常用指标">2.1.1.2 一轮执行批次中常用指标</h4>
 <p>大模型推理服务通常而言是能够响应多个用户的并发请求的。假设现在有一个部署好的大模型推理服务，并发数描述同一时刻尚未结束的请求数，到达率描述单位时间进入多少请求，执行批次（batch）则是本轮实际选中处理的请求集合。</p>
@@ -1140,9 +1141,451 @@ alt="image.png" /> 02_PyTorch_Algorithms/05_LLaMA3_Block_Tutorial.ipynb
 第二个归一化模块在前向时用的是第一次残差更新后的张量，PyTorch
 需要留着它来计算缩放参数的梯度。第二次残差如果原地加，就会把这份张量改掉，错误会在调用
 <code>backward()</code> 时暴露出来。</p>
-<h1 id="task2">4、Task2·</h1>
+<h1 id="task2自回归生成与投机验证">4、Task2·自回归生成与投机验证</h1>
 <h2 id="重点内容-2">4.1 重点内容</h2>
+<h3 id="携带问题进行学习">4.1.1 携带问题进行学习</h3>
+<p>首词元产生后，模型是如何反复读取历史上下文、如何生成下一个词元、知道在何时停止推理过程？
+对于如何生成下一个词元这个步骤，可以分为“普通解码”、“投机解码”两大类，后者如何在保持目标模型分布的前提下提高每轮有效推进量？</p>
+<figure>
+<img
+src="https://files.seeusercontent.com/2026/12/18/8Hpv/20261218120301202.png" srcset="/img/loading.gif" lazyload
+alt="自回归生成过程关键步骤与两类解码策略。（图来自hugging-infra）" />
+<figcaption
+aria-hidden="true">自回归生成过程关键步骤与两类解码策略。（图来自hugging-infra）</figcaption>
+</figure>
+<h3 id="核心机制">4.1.2 核心机制</h3>
+<h4 id="单步解码停止与输出检查">4.1.2.1 单步解码、停止与输出检查</h4>
+<p>带KV缓存的Decode阶段，对于每轮Decode，模型将上一轮生成的预测词元作为此轮的输入，读取以前的KV缓存，计算此次输入的v、与前面所有词元的k，并将它们添加KV缓存中去待后续继续使用。继续往后经过模型中的多层、推进前向过程生成当前位置的下一个位置词元的logits，然后归一化得到概率分布，采取采样策略从这个概率分布中选出下一个位置词元。这个词元会被添加到输出序列中。
+（如果预测得到的当前位置的下一个位置词是模型词汇表中的EOS符（结束符），则这个词元会被添加到输出序列中、整个推理过程正常结束；如果是其他词元则要判断当前是否达到上下文上限，达到了仍是把这个词元会被添加到输出序列中、强制中止此推理请求，此时推理的输出一般是不完整的。）
+如果继续进行下一轮推理Decode，则用刚刚生成的词元继续重复上述Decode步骤（此时才会计算此词元对应的k、v，就是说不管是Prefill还是Decode阶段，已有词元的KV缓存总是要等到用到的那一轮才会生成），直到推理正常结束或异常结束（异常结束包含取消、推理失败、超时等情况）。</p>
+<p><strong>从词元概率里怎么选出下一个词元？</strong></p>
+<p>前面提到模型会给词表里的词元打分。选词时，有多种解码策略，可以每次都取概率最大的那个，也可以按概率随机选。前一种叫<strong>贪心解码</strong>，在比较两种实现时，可以先用它作为基线，逐个核对选出的词元。后一种叫<strong>随机采样</strong>，常用下面几个参数来控制可选择的范围。</p>
+<ul>
+<li><strong>温度（temperature）</strong>。温度低时，高分候选更容易被选中。温度高时，概率分布更平，低分候选也更有机会。</li>
+<li><strong>Top-k</strong>。先只留下分数最高的 k
+个候选，再从这些候选里采样。</li>
+<li><strong>Top-p</strong>。把候选按概率从高到低排好，从第一个开始累加，直到累计概率达到
+p。假设有四个候选，概率分别是 50%、30%、15% 和 5%。当 p 设为 0.75
+时，前两个加起来已经有 80%，就只在这两个候选里采样。</li>
+</ul>
+<p>比较优化前后的随机生成时，把温度、Top-k、Top-p
+和随机种子都记下来。即使用了相同的种子，不同的执行路径也可能生成不同的词元序列，所以还要核对采样规则和输出分布。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/21_Decoding_Strategies.ipynb">Part
+02 · 21 解码与采样</a></p>
+<p>当要选择一个词元序列，还有一种经典策略：Beam
+Search（集束搜索）。集束宽度为k时，每一轮总是选择出累计得分最靠前的k个词元序列。<a
+target="_blank" rel="noopener" href="https://www.geeksforgeeks.org/machine-learning/introduction-to-beam-search-algorithm">Introduction
+to Beam Search Algorithm</a></p>
+<p><strong>为什么每轮算得更快，长回答还是要很多轮？</strong></p>
+<p>普通解码要等这一轮选出词元，下一轮才知道该把哪个词元送进模型。提高解码速度有两种主要的思路：提高每一轮Decode的速度使每轮算得更快，或者想办法每一轮Decode选出多个词元以减少Decode轮次。把一轮算快可以减少每一步等待的时间。想减少目标模型要跑的轮数，就可以用投机解码先提出几个候选词元，让目标模型在一次前向里评估多个位置。最终能一次提交多少词元，由后面的验证规则决定。</p>
+<p><strong>停下来时，还要记下停在什么地方</strong></p>
+<p>除了上面提到的停止情况，服务还可以单独限制<strong>最多新生成多少个词元</strong>。比如，一次最多生成
+100 个新词元。即使模型还能继续写，到第 100
+个也会停下。这个限制管的是回答有多长，上下文上限管的是整个上下文能容纳多少个词元。若一个批次里有几个请求，其中一个先结束，其余请求可以在后续轮次继续生成。记录结果时，把<strong>生成了多少个词元</strong>和<strong>为什么停止</strong>一起保存。比如，同样都返回了结果，一条回答写到结尾时遇到了
+EOS，另一条写到一半就用完了生成额度，这两次结束的含义就不同。</p>
+<p><strong>生成得更快，还要检查答得怎么样</strong></p>
+<p>用同一批输入比较优化前后。想解释单轮延迟的变化，就记录当时的上下文长度、KV
+Cache
+的存储方式（例如精度）和单轮耗时。想检查输出，就按生成方式来对照。贪心解码可以逐个比对输出词元。随机采样可以检查采样规则和候选概率，并通过多次生成观察分布。</p>
+<p><strong>随机采样小例子。</strong>
+固定同一句提示词和同样的采样设置，只看第一个输出词元。假设筛选候选并重新归一化后，只剩
+A 和 B，概率分别是 <strong>70% 和 30%</strong>。优化前后各独立抽样
+<strong>100 次</strong>，可能出现这样的结果：优化前抽到 68 次 A 和 32 次
+B，优化后抽到 72 次 A 和 28 次
+B。每一次选的词元可能不同，统计起来，两组都接近预期的 70 次 A 和 30 次
+B。这里观察的是<strong>同一段前文下，各个候选被选中的频率</strong>。第一步选出的词元一旦不同，下一步看到的前文也会跟着变，整段回答就可能越写越不一样。</p>
+<p>输出散列值可以辅助核对两次输出能否复现。</p>
+<p><strong>输出散列值小例子。</strong>
+可以把散列值理解成回复文本的「指纹」。假设用同一种方法给两次回复计算指纹。两次都输出「订单已发货」，得到的散列值就相同。如果一次输出「订单已发货」，另一次输出「订单已经发货」，这两句话意思一样，算出的散列值却不同。多一个空格或换行也会改变这份文本的指纹。所以，这里的<strong>复现</strong>指能否得到和上一次逐字一致的输出。想知道随机采样的概率分布是否接近，则可以用前面
+A、B 各抽样 100 次的办法来观察。</p>
+<p>最后还要按任务要求检查答案是否正确、格式是否合规。比如，要求客服机器人输出
+JSON 时，需要单独检查它给出的字段和值是否符合要求。</p>
+<h4 id="投机解码怎样生成和验证候选词元">4.1.2.2
+投机解码怎样生成和验证候选词元？</h4>
+<p>上一节说到，普通解码要等当前词元选出来，下一轮才知道该把哪个词元送进模型。投机解码会先用一个计算成本更低的模型或其他方法，猜出接下来可能出现的几个<strong>候选词元（draft
+tokens）</strong>。有了这几步的候选，目标模型就能在一次前向里为多个位置打分。如果前几个词元都通过了验证，就能一次把它们加入输出。</p>
+<h5
+id="从左到右验证遇到第一个拒绝就校正">从左到右验证，遇到第一个拒绝就校正</h5>
+<p>假设先提出了 A、B、C 三个候选词元。目标模型从左到右判断是否接受。如果
+A 被接受、B 被拒绝，就保留 A，在 B
+的位置按校正规则重新抽出一个词元，例如 X。原来的 C 是接着 B 猜的，换成 X
+之后，就把 C 和这段未提交的缓存状态丢掉。这一轮最终提交的是
+<strong>A、X</strong>。如果这一轮的候选全部通过，并且还没遇到 EOS
+或用完长度预算，就从目标模型对下一位置给出的分布里再选一个词元。</p>
+<p>标准随机投机采样会比较<strong>同一段前文下两个模型给同一个词元的概率</strong>。用
+<em>p</em> 表示目标模型的概率，用 <em>q</em> 表示提出候选的概率。对于从
+<em>q</em> 抽到的词元 <em>x</em>，接受概率是
+<code>min(1, p(x) / q(x))</code>。也就是说，目标模型给这个词元的概率至少和候选模型一样高时，就一定接受。目标模型给的概率较低时，就按两者的概率比例决定是否接受。用贪心解码时，则逐个检查候选是否和目标模型在该位置选出的最高分词元一致。</p>
+<p><strong>先抽一次，再决定收不收。</strong>
+假设前文是「我想喝」，候选模型给「茶」和「咖啡」的概率分别是 80% 和
+20%，目标模型给它们的概率分别是 40% 和
+60%。第一步，按候选模型的概率抽一个词元。第二步，只对刚刚抽中的词元计算接受概率。如果抽到「茶」，接受概率是
+40% ÷ 80% =
+<strong>50%</strong>，就再按这个概率决定是否保留。平均来看，每 100
+次会先抽到约 80 次「茶」，其中约 40 次通过验证。如果抽到「咖啡」，60% ÷
+20% = 3，但接受概率最高是 100%，所以抽到的「咖啡」都会保留。约 20
+次直接接受的「咖啡」距离目标模型预期的约 60
+次还差一部分，这就留给拒绝后的校正采样来补。</p>
+<h5 id="用-ab-的概率看校正为什么有用">用 A、B
+的概率看校正为什么有用</h5>
+<p>假设当前这一步只有 A、B 两个词元可选，两边给出的概率如下。</p>
+<table>
+
+<thead>
+<tr>
+<th>词元</th>
+<th style="text-align: right;">候选模型给的概率 <em>q</em></th>
+<th style="text-align: right;">目标模型给的概率 <em>p</em></th>
+<th style="text-align: right;">抽到这个候选后的接受概率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A（茶）</td>
+<td style="text-align: right;">80%</td>
+<td style="text-align: right;">40%</td>
+<td style="text-align: right;">40% ÷ 80% = <strong>50%</strong></td>
+</tr>
+<tr>
+<td>B（咖啡）</td>
+<td style="text-align: right;">20%</td>
+<td style="text-align: right;">60%</td>
+<td style="text-align: right;"><strong>100%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>候选模型抽到 A 的概率是
+80%，其中只有一半会被接受。所以最终从「直接接受」这条路得到 A 的概率是
+<strong>80% × 50% = 40%</strong>，已经达到目标模型给 A 的 40%。B
+会被直接接受 20%，距离目标的 60% 还差 40 个百分点。</p>
+<p>这时，拒绝 A 腾出的 40% 就需要补给 B。</p>
+<p><strong>用 100 次抽样算一笔账。</strong>
+做出拒绝决定的是投机解码的验证程序。候选模型先抽出词元，目标模型给出这个词元的概率，验证程序再按算出的接受概率决定是否保留。假设在同一段前文下独立抽样
+100 次，按平均情况算，候选模型会抽到约 80 次 A 和 20 次 B。抽到 A
+时有一半会被接受，所以约 40 次直接输出 A，另有 40 次拒绝 A。B
+每次抽到都会被接受，所以先有约 20 次直接输出 B。目标模型的分布对应约 40
+次 A 和 60 次 B。A 的份额已经够了，B 还差约 40 次，正好用拒绝 A
+后留下的那 40 次机会来补。<strong>这就是「腾出的
+40%」的意思</strong>。它是全部抽样中「先抽到 A，再拒绝 A」的概率，也就是
+80% × 50%。 <img
+src="https://files.seeusercontent.com/2026/12/18/Ga2j/958d076f6b3d73b5f82b4560be603663.jpg" srcset="/img/loading.gif" lazyload
+alt="958d076f6b3d73b5f82b4560be603663.jpg" /></p>
+<p><strong>校正时先算目标概率减去候选概率，只保留差值为正的词元，再把这些正差值归一化为一套概率来抽样。</strong>
+这个例子里只有 B 的差值为正，所以拒绝 A 后一定补出 B。这样，A 最终占
+<strong>40%</strong>，B 占 <strong>20% + 40% =
+60%</strong>，正好恢复了目标模型的概率。如果在拒绝后直接按目标模型原来的概率再抽一次，A
+还会多分到一部分概率，超过它应有的 40%。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/23_Speculative_Decoding.ipynb">Part
+02 · 23 投机解码</a></p>
+<h5
+id="一轮猜了几个还要看实际提交了几个">一轮猜了几个，还要看实际提交了几个</h5>
+<p>还用刚才的 A、B、C 举例。虽然提出了 3 个候选，连续通过验证的只有
+A。加上校正得到的 X，这一轮一共提交了 <strong>2
+个词元</strong>。所以做实验时，要分别记下<strong>从开头连续接受了几个候选</strong>和<strong>最终提交了几个词元</strong>。后者还包括校正词元，或全接受后追加的词元。实际提交时仍要检查
+EOS 和剩余长度预算。</p>
+<p>把总提交词元数除以目标模型的验证轮数，就能算出<strong>每轮平均推进多少个词元</strong>。</p>
+<p><strong>判断了两次，为什么只算一轮？</strong> 候选模型先提出
+A、B、C。目标模型用一次前向计算，给这三个位置分别算好概率。验证程序再从左到右用这些概率做判断，先接受
+A，再拒绝 B。程序用已经算好的概率，在 B 的位置按校正规则抽出 X。原来的 C
+是接着 B 猜的，换成 X 后，这一轮就把 C 丢掉。所以，这一轮对 A 和 B
+分别做了两次接受判断，目标模型只跑了一次前向。实际提交的是 A 和
+X，每轮推进量就是 <strong>2 个词元 ÷ 1 轮 = 2 个词元/轮</strong>。</p>
+<p>候选太短，目标模型可能少跑不了几轮。候选太长，生成和验证都要花更多时间。比较时，可以顺手记下第一次拒绝出现在哪、回退了几次，以及两边各花了多少时间，最后再看完整请求有没有变快，输出质量是否达标。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/decode_strategies_zh.svg">普通解码与投机验证流程图</a></p>
+<table>
+
+<thead>
+<tr>
+<th>证据</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>连续接受长度与总提交量</td>
+<td>草稿前缀接受了多少，加上修正或追加后实际推进多少？</td>
+</tr>
+<tr>
+<td>接受率与首个拒绝位置</td>
+<td>草稿从哪里开始偏离目标模型？</td>
+</tr>
+<tr>
+<td>草稿与验证耗时</td>
+<td>接受收益是否覆盖额外计算？</td>
+</tr>
+<tr>
+<td>回退次数</td>
+<td>校正路径被触发得多频繁？</td>
+</tr>
+<tr>
+<td>端到端延迟与输出质量</td>
+<td>局部接受率是否转化为真实收益？</td>
+</tr>
+</tbody>
+</table>
+<h5
+id="线性投机解码的一轮是怎样跑完的">线性投机解码的一轮是怎样跑完的？</h5>
+<p>沿用上面的例子。候选模型已经按顺序猜好了
+A、B、C，也记下了每一步用来抽取候选的概率分布。下面从这三个候选交给目标模型开始看。假设这一轮还有足够的生成额度，也没有遇到结束符。</p>
+<ol type="1">
+<li><strong>目标模型一次前向，算好各位置的分数。</strong>
+它可以沿着已经给出的候选序列，为多个位置计算下一词元的概率。每个位置仍然只依据它前面的内容。</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>要验证的候选</th>
+<th>目标模型计算这一步概率时用的前文</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>原来的前文</td>
+</tr>
+<tr>
+<td>B</td>
+<td>原来的前文 + A</td>
+</tr>
+<tr>
+<td>C</td>
+<td>原来的前文 + A、B</td>
+</tr>
+</tbody>
+</table>
+<ol start="2" type="1">
+<li><strong>验证程序从左到右，逐个决定是否接受。</strong> 假设 A
+的接受概率是 50%，而这一步抽到的随机数是 0.3，小于 0.5，于是保留 A。再看
+B。假设在「原来的前文 + A」下，候选模型给 B 的概率是 60%，目标模型给
+30%，那么 B 的接受概率是 30% ÷ 60% = 50%。这次抽到 0.7，大于
+0.5，所以拒绝 B。到第一个拒绝的位置就停止判断，C
+的分数虽然已经算好，这一轮也用不上了。</li>
+<li><strong>在 B 的位置校正，抽出 X。</strong> 这一步还沿用「原来的前文
++
+A」。验证程序拿出两个模型在这个位置已经算好的概率分布，用目标概率减去候选概率，只保留正差值，再归一化后抽一个词元。例如，假设这个位置只有
+B 和 X 可选，候选模型给 X 的概率是 40%，目标模型给 70%。只有 X
+的差值为正，所以这次校正抽到 X。抽 X
+可以直接用已经算好的概率，目标模型这一轮只做了一次前向。</li>
+<li><strong>提交 A、X，并整理缓存。</strong> 输出序列接上
+A、X。保留原来前文和 A 对应的 KV，把 B、C 对应的未提交缓存回退。C 是接着
+B 猜出来的，下一轮要沿着 A、X 继续。若提交时遇到 EOS
+或用完生成额度，请求就在这一轮结束。否则，下一轮把 X
+送入目标模型时，再为 X 计算并写入 KV。</li>
+</ol>
+<p>这样算下来，<strong>提出了 3 个候选，连续接受了 1 个，最终提交了 2
+个，目标模型验证了 1 轮</strong>。这一轮的有效推进量就是 <strong>2
+个词元 ÷ 1 轮 = 2 个词元/轮</strong>。如果 A、B、C
+全部通过，而且还有生成额度，标准流程还可以利用同一次前向算好的「A、B、C
+之后」的概率，再追加一个词元。</p>
+<h4 id="从双模型草稿到内置特征与块草稿">4.1.2.3
+从双模型草稿到内置、特征与块草稿</h4>
+<p>上一节用 A、B、C
+讲了目标模型怎样验证候选词元。这一节换到验证之前，看看这几个词元可以从哪里来。有的方案让另一个模型按顺序猜，有的直接借用目标模型自己的预测模块或中间结果，还有的尝试一次猜出好几个位置。</p>
+<h5 id="候选词元可以从哪里来">候选词元可以从哪里来？</h5>
+<ol type="1">
+<li><strong>经典双模型方案</strong>。另用一个较小的模型，先猜 A，再接着
+A 猜 B，最后接着 A、B 猜
+C。目标模型拿到这一串候选后再验证。小模型每步通常比目标模型省时，但它也要逐个生成，自己的计算和显存占用都要计入成本。两个模型使用的词元表示和生成规则也要能对上。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/23_Speculative_Decoding.ipynb">Part
+02 · 23 投机解码</a></li>
+<li><strong>原生多词元预测（MTP）</strong>。由目标模型附带的预测模块提出后续词元。这些模块能利用模型已有的计算结果，省去另行加载并驻留一个独立的小模型。实际能不能用，要看模型有没有对应的预测模块，以及推理后端能否运行这条路径。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/35_Multi_Token_Decoding.ipynb">Part
+02 · 35 多词元预测</a></li>
+<li><strong>EAGLE</strong>。用外接的轻量预测模块读取目标模型的<strong>隐藏表示</strong>，也就是目标模型计算过程中已经得到的词元特征。候选可以扩展成一棵树。例如，猜到
+A 后，可以同时保留「A 后接 B」和「A 后接
+X」两种走法，再由目标模型验证哪条路径可以提交。草稿模块的权重需要和目标模型版本配对。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-EAGLE_Feature_Drafter_and_Candidate_Tree.ipynb">Part
+02 · EAGLE 特征草稿与候选树</a></li>
+<li><strong>DFlash / DSpark</strong>。DFlash
+尝试让预测模块一次并行提出一块候选，比如把 A、B、C
+这几个位置一起猜出来，减少逐个生成候选所需的等待。DSpark
+在并行预测的基础上加了轻量的顺序计算，让块内后面的位置能利用前面位置的信息。它还根据候选的置信度等信息，决定这轮值得核验多长的一段前缀。运行时要核对专用草稿模块和后端是否匹配，再看这块候选有多少能实际提交。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-PARALLEL-DRAFTING_DFlash_and_DSpark.ipynb">Part
+02 · DFlash 与 DSpark</a></li>
+</ol>
+<table>
+
+<thead>
+<tr>
+<th>候选来源</th>
+<th>候选如何产生</th>
+<th>主要收益</th>
+<th>主要约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a
+target="_blank" rel="noopener" href="https://hugging-infra.datawhale.cc/02_PyTorch_Algorithms/23_Speculative_Decoding.html">经典双模型草稿</a></td>
+<td>较小的自回归模型逐词元提出候选</td>
+<td>草稿计算通常低于目标模型单独推进</td>
+<td>两个模型的分词与生成协议需要匹配，并计入草稿成本</td>
+</tr>
+<tr>
+<td><a
+target="_blank" rel="noopener" href="https://hugging-infra.datawhale.cc/02_PyTorch_Algorithms/35_Multi_Token_Decoding.html">原生多词元预测（MTP）</a></td>
+<td>目标模型内部的预测层提出后续词元</td>
+<td>省去独立草稿模型的加载与驻留</td>
+<td>观察预测层如何提供候选；模型与后端需要支持对应执行路径</td>
+</tr>
+<tr>
+<td><a
+target="_blank" rel="noopener" href="https://hugging-infra.datawhale.cc/02_PyTorch_Algorithms/INF-EAGLE_Feature_Drafter_and_Candidate_Tree.html">EAGLE</a></td>
+<td>外置轻量草稿器读取目标模型隐藏表示并扩展候选树</td>
+<td>利用目标模型特征生成候选</td>
+<td>观察树中可提交的路径；草稿权重需要与目标模型版本配对</td>
+</tr>
+<tr>
+<td><a
+target="_blank" rel="noopener" href="https://hugging-infra.datawhale.cc/02_PyTorch_Algorithms/INF-PARALLEL-DRAFTING_DFlash_and_DSpark.html">DFlash
+/ DSpark</a></td>
+<td>块扩散并行提出候选；DSpark 再加入块内依赖与置信度控制</td>
+<td>降低逐词元草稿的串行成本</td>
+<td>观察候选块怎样选出有效前缀，并核对专用草稿资产与执行后端</td>
+</tr>
+</tbody>
+</table>
+<h5 id="怎么判断哪种候选更划算">怎么判断哪种候选更划算？</h5>
+<p>不管候选从哪里来，都要看目标模型怎样验证、最终提交了哪些词元，以及被拒绝的位置和对应的
+KV
+状态怎样处理。前一节的接受概率公式对应的是<strong>一串候选依次验证的随机采样</strong>。换成候选树或块候选时，要看后端具体怎样选路径、接受或校正词元，以及怎样回退未提交的状态。</p>
+<p>用同一组请求比较时，可以记两笔账。<strong>先看提出和验证候选一共花了多久，再看目标模型每轮平均提交了几个词元。</strong>
+一次猜出更多位置，只有在足够多的候选通过验证，并且省下的时间覆盖了额外计算时，才会让整条请求更快。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/speculative_candidate_sources_zh.svg">候选词元的来源、结构与验证关系图</a></p>
+<h4 id="动态候选预算与净收益">4.1.2.4 动态候选预算与净收益</h4>
+<p>前面说过，投机解码可以先猜几个词元，再让目标模型一起验证。<strong>候选预算</strong>就是这一轮打算猜多少个词元。猜得更多，可能让目标模型一轮提交更多词元，也会增加提出和验证候选的开销。要判断划不划算，得把花掉的时间和实际提交的词元数放在一起看。</p>
+<h5 id="为什么有时该早点停下">为什么有时该早点停下？</h5>
+<p>假设一轮猜了 A、B、C、D。目标模型接受了 A 和 B，在 C
+的位置拒绝，并校正得到 X。这一轮实际提交的是 <strong>A、B、X</strong>。D
+是接着 C 猜的，前文改成 A、B、X 后，之前为 C、D 算出的未提交 KV
+也要撤销。若还要继续生成，下一轮用 X 接着计算。</p>
+<p><strong>动态候选预算</strong>就是根据情况调整这一轮猜多长。如果候选模型对接下来的预测把握较大，或者最近几轮连续接受的词元较多，可以尝试多猜几个。如果后面几步的把握变小，或者最近经常很早就遇到拒绝，可以少猜一些。服务繁忙时，也要考虑一轮较长的验证会占用多少计算和缓存空间，以及其他请求会不会因此多等一轮。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-PROPOSAL_Dynamic_Proposal_and_Verification_Budget.ipynb">动态候选与验证预算练习</a>
+· <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/04_kv_cache_lifecycle_and_reuse.md">KV
+Cache 管理与复用</a></p>
+<h5 id="怎样算出有没有省时间">怎样算出有没有省时间？</h5>
+<p>用一组假设数字来算。普通解码平均每提交一个词元花 <strong>10
+ms</strong>。投机解码一轮先花 <strong>4 ms</strong> 提出候选，再花
+<strong>12 ms</strong> 验证，采样、回退等处理还要 <strong>2
+ms</strong>。假设这些工作顺序执行，排队也不计入这个例子，那么一轮共花
+<strong>18 ms</strong>。</p>
+<table>
+<thead>
+<tr>
+<th>这一轮实际提交了几个词元？</th>
+<th>平均每个词元花多久？</th>
+<th>和普通解码相比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>提交 3 个</td>
+<td>18 ÷ 3 = <strong>6 ms</strong></td>
+<td>比每个词元 10 ms 快</td>
+</tr>
+<tr>
+<td>提交 1 个</td>
+<td>18 ÷ 1 = <strong>18 ms</strong></td>
+<td>比每个词元 10 ms 慢</td>
+</tr>
+</tbody>
+</table>
+<p>两轮都花了 18 ms，一轮提交 3 个词元，另一轮提交 1
+个词元。合起来算，应该用<strong>总耗时 ÷ 总提交词元数</strong>，即
+<strong>36 ÷ 4 = 9
+ms/词元</strong>。这样每个实际输出的词元都只计一次。可以结合原图看这组数字。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/speculative_progress_cost_zh.svg">普通解码与投机解码的耗时对照图</a></p>
+<p><strong>按词元平均，和把每轮的结果直接平均，有什么区别？</strong>
+第一轮花 18 ms 提交 3 个词元，平均每个 6 ms。第二轮花 18 ms 提交 1
+个词元，平均每个 18 ms。把两轮合起来看，共花了 36 ms，交付了 4
+个词元，所以按词元平均是 <strong>36 ÷ 4 = 9
+ms/词元</strong>。如果先算出每轮的平均耗时，再给两轮同样的权重，就会得到
+<strong>(6 + 18) ÷ 2 = 12 ms/词元</strong>。这里的 6 ms 代表第一轮的 3
+个词元，18 ms 只代表第二轮的 1
+个词元。要回答「这几轮合起来，每交付一个词元平均花多久？」，就让每个词元的权重相同，用
+9 ms/词元。</p>
+<figure>
+<img
+src="https://files.seeusercontent.com/2026/12/18/iv1Z/20261218222053081.png" srcset="/img/loading.gif" lazyload
+alt="普通解码与投机解码的耗时对照图" />
+<figcaption
+aria-hidden="true">普通解码与投机解码的耗时对照图</figcaption>
+</figure>
+<h5
+id="实测时怎么确认整条请求变快了">实测时怎么确认整条请求变快了？</h5>
+<p>用同一目标模型、同一批输入、同样的采样设置和停止条件，对比普通解码与投机解码。记录实际输出长度、停止原因和输出质量，再看生成阶段的总耗时与每个词元的平均耗时。提出候选、验证和回退花的时间都要算进去。如果这些操作能够重叠，以实际测到的耗时为准。</p>
+<p>最后再看<strong>从请求到达到结束的总时间</strong>。在线服务还要用相同的并发负载，观察吞吐量和端到端延迟
+P99，以确认较长的验证有没有让其他请求等得更久。这样才能判断省下的生成时间，在真实服务里能不能转化成收益。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/05_serving_scheduling_and_pd.md">服务预算、连续批处理与阶段调度</a></p>
 <h2 id="教程作业打卡-2">4.2 教程作业打卡</h2>
+<p>https://github.com/datawhalechina/hugging-infra/issues/363</p>
+<h3 id="最小打卡-2">4.2.1 最小打卡</h3>
+<p>最小打卡对应 03、Part 02 · 21、Part 02 · 23 。</p>
+<p>（1）用自己的话说明：<br />
+大模型为什么只能一个 token 一个 token 地生成？
+Greedy、Temperature、Top-K、Top-P 分别怎样影响生成结果？<br />
+回答：
+当前大模型一般采用自回归生成方式来进行推理，每次自回归依赖当前位置的token与上下文前缀KV缓存计算，预测得到下一个位置的token预测结果，根据指定的采样策略从预测结果从中每次只生成一个token，并将最新生成的token继续重复上述步骤往下生成token，直至生成EOS或达到上下文个数上限或输出个数上限。
+Greedy
+是贪心解码策略：对生成的下一个token的预测结果进行归一化，每次从归一化的概率分布中选择概率值最大的token作为下一个预测token。
+Temperature、Top-K、Top-P
+都是用于随机解码策略中三个控制因素，它们从不同角度影响随机解码策略最终的采样结果。
+其中Temperature温度影响着输出的稳定性，Temperature值越小下一个token越稳定。温度低时，高分候选更容易被选中。温度高时，概率分布更平，低分候选也更有机会。
+Top-K
+是首先从候选token中选出分数最高的K个token，再从这些候选token里采样。
+Top-P
+是首先将候选token按照概率从高到低排列，从最高概率的候选token开始往后，选出满足概率之和达到P的最少的那几个候选token，再在这几个候选token中采样。</p>
+<hr />
+<p>（2）普通解码每个 token 耗时 15 ms。某一轮投机解码中，Draft 给出候选
+[A, B, C, D]；Target 验证后认为第 1 位是 A，第 2 位应为
+X。小李的记录是：<br />
+"接受了 A、C、D，共提交 4 个 token； 这一轮比普通解码快了 4 倍。"<br />
+① 这两句话各有什么地方不可能成立？<br />
+② 修正后，这一轮的接受前缀、修正 token、提交 token 数分别是什么？<br />
+③ 已知 Draft 生成每个候选耗时 2 ms，Target 验证一次耗时 15 ms，其他开销
+3 ms。计算这一轮的总耗时和平均每个 token 的耗时，并与普通解码比较。
+回答： ①
+应该中接受“A”，并根据协议补充修正词元"X"，最后共提交两个token。如果要比较解码速度（单位时间内解码产生的token个数），应该还需要知道此轮投机解码的耗时，否则无法比较解码速度，当前只知道此轮投机解码提交了两个有效词元，比一轮普通解码多提交了一个词元。
+② 修正后，这一轮的接受前缀、修正 token、提交 token 数分别是“A”、"X"、2
+。 ③ 根据投机解码的相关记录数据，这一轮的总耗时=(2ms * 4)+15ms+3ms=26ms
+；此轮共提交两个有效词元，所以平均每个 token 的耗时=(26ms/2) =
+13ms。就单轮来说，此轮投机解码比普通解码速度更快。</p>
+<hr />
+<p>（3）运行 Part 02 · 21（TODO 1–3）和 Part 02 · 23（TODO
+1–4），分别贴出测试通过的截图。 <img
+src="https://files.seeusercontent.com/2026/12/18/Via2/20261218234906787.png" srcset="/img/loading.gif" lazyload
+alt="image.png" /></p>
+<h3 id="学有余力增项1-1">4.2.2 学有余力增项1</h3>
+<p>学有余力增项1（对应 INF-PROPOSAL、68）</p>
+<p>（1）计算：Draft 的概率为 A: 0.7、B: 0.3；Target 的概率为 A: 0.35、B:
+0.65。<br />
+Draft 猜 A 时，A 被接受的概率是多少？<br />
+A 被拒绝时，修正 token 是什么？<br />
+最终 A、B 被输出的概率各是多少？<br />
+回答： （1.1）<code>min(1, 0.35 ÷ 0.7) = 0.5</code>，所以已知 Draft 猜 A
+时，A 被接受的概率是0.5。 （1.2）A 被拒绝时，修正 token 是B。 A
+被拒绝后，推理引擎里的投机采样代码会重新抽一个修正词元。校正时计算每个词元的「Target
+概率 − Draft 概率」，只会保留正数： 其中，A 的差值是
+<code>0.35 − 0.7 = −0.35</code>，校正概率为 0。 而 B 的差值是
+<code>0.65 − 0.3 = 0.35</code>。只有 B
+留下了正差值，所以这次修正一定抽到 B。 （1.3）A、 B
+被输出的概率各是：0.35、0.65 推导过程如下： A：
+<code>0.7 * min(1, 0.35/0.7)</code> = 0.35
+B：<code>0.3 * min(1, 0.65/0.3)</code> =
+0.3，它小于目标模型选择B的概率0.65，应该得到修正。而候选模型选择A时，目标模型会有<code>1 - min(1, 0.35 ÷ 0.7) = 1 - 0.5 = 0.5</code>的概率被不接受（即拒绝）A，这样先抽到
+A，再被验证程序拒绝的概率是<code>0.7 * 0.5 = 0.35</code>，这个概率值会补到投机采样选择B的概率上（因为校正时只会选择目标概率减去候选概率差值为正的其他候选，此处只有B对应的差值为正，只能选B），最终投机采样选择B的概率是<code>0.3+0.35=0.65</code>
+*** （2）有同学说："接受率有 90%，所以把 K 设成 20
+一定最快。"这句话错在哪里？请运行 INF-PROPOSAL，补全 TODO
+1–3，贴出截图，并结合实验结果回答。
+接受率，表示候选模型实际提出的词元里，有多少比例通过了验证并被保留。
+一轮的接受率就是接受的候选词元数 ÷ 实际提出的候选词元数。</p>
+<figure>
+<img
+src="https://files.seeusercontent.com/2026/12/18/3ocV/20261219002651562.png" srcset="/img/loading.gif" lazyload
+alt="image.png" />
+<figcaption aria-hidden="true">image.png</figcaption>
+</figure>
 <h1 id="task3">5、Task3·</h1>
 <h2 id="重点内容-3">5.1 重点内容</h2>
 <h2 id="教程作业打卡-3">5.2 教程作业打卡</h2>
