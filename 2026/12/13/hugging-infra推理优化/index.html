@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-19T10:03:55.820Z">
+<meta property="article:modified_time" content="2026-12-21T14:56:02.280Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          19k 字
+          23k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          163 分钟
+          190 分钟
         
       </span>
     
@@ -1664,9 +1664,257 @@ A，再被验证程序拒绝的概率是<code>0.7 * 0.5 = 0.35</code>，这个�
 理由暂时还没有搞清楚！ <img
 src="https://files.seeusercontent.com/2026/12/18/3ocV/20261219002651562.png" srcset="/img/loading.gif" lazyload
 alt="image.png" /></p>
-<h1 id="task3">5、Task3·</h1>
+<h1 id="task3kv-cache-表示管理与复用">5、Task3·KV Cache
+表示、管理与复用</h1>
 <h2 id="重点内容-3">5.1 重点内容</h2>
+<h3 id="kv-cache-存什么为什么会越用越大">5.1.1 KV Cache
+存什么，为什么会越用越大？</h3>
+<p>上一节讲过，投机解码拒绝后续候选时，需要撤回它们的
+KV。要看懂这个动作，可以先把 KV Cache 理解成<strong>已经算过的历史词元的
+K、V</strong>。预填充（Prefill）处理输入时，会为各输入词元建立缓存。继续解码（Decode）时，新位置用自己的
+Q 去读历史 K、V，再把自己的 K、V
+加进缓存。这样，模型每次生成时就可以直接使用前面算好的 K、V。</p>
+<p>一个词元在<strong>每一层</strong>都有一组 KV，每组里再按 KV
+头存放。同一个词元在不同层的表示会变化，各层也有自己的投影权重，所以每一层要用自己的缓存。不同注意力结构决定了每层要存多少组。</p>
+<table>
+
+<thead>
+<tr>
+<th>注意力结构</th>
+<th>查询头怎样使用 K、V？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>多头注意力（MHA）</td>
+<td>每个查询头各有一对 K、V。</td>
+</tr>
+<tr>
+<td>分组查询注意力（GQA）</td>
+<td>同组的几个查询头共用一对 K、V。</td>
+</tr>
+<tr>
+<td>多查询注意力（MQA）</td>
+<td>所有查询头共用一对 K、V。</td>
+</tr>
+<tr>
+<td>多头潜在注意力（MLA）</td>
+<td>缓存供注意力使用的紧凑表示，容量要按它实际保存的内容计算。</td>
+</tr>
+</tbody>
+</table>
+<h3 id="kv-cache-大小怎么算">5.1.2 KV Cache 大小怎么算？</h3>
+<p>先算<strong>一个词元在一层的一个头上</strong>要存多少字节。假设 K 和
+V 都是 128 维，并用 <code>float16</code> 保存。每个向量有 128
+个数，每个数占 2 字节，因此一对 K、V 占 <strong>2 × 128 × 2 = 512
+字节</strong>。前一个 2 是因为有 K 和 V 两个向量，后一个 2
+是每个数的字节数。若改用 <code>float32</code> 存储，每个数就占 4
+字节。</p>
+<p>再把同一个词元在所有层、所有 KV
+头上的缓存加起来，最后乘上同时保留在缓存里的词元数。假设所有层的 KV
+头数和头维度都相同，K、V 的维度和存储类型也相同，可以这样算。</p>
+<p><span class="math display">\[
+\text{KV 字节数}\approx
+2\times L\times H_{kv}\times D\times S\times B\times \text{bytes(dtype)}
+\]</span> <figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><code class="hljs text">每个词元的缓存字节数 = 2 × 层数 × 每层 KV 头数 × 每头特征维度 × 每个数的字节数<br>缓存数据总字节数 ≈ 每个词元的缓存字节数 × 所有请求的缓存词元数之和<br></code></pre></td></tr></table></figure></p>
+<p>对照原文的符号，<code>L</code> 是层数，<code>H_kv</code> 是每层 KV
+头数，<code>D</code> 是每头特征维度，<code>bytes(dtype)</code>
+是每个数占的字节数。若每条请求都缓存 <code>S</code> 个词元，同时有
+<code>B</code> 条请求，总缓存词元数就可以写成
+<code>S × B</code>。长度不同时，把每条请求的缓存词元数直接相加。</p>
+<p>以 <strong>24 层、每层 8 个 KV 头、每头 128 维、每元素 2
+字节</strong>为例，每个词元的 K、V 占 <strong>96 KiB</strong>。如果 4
+条请求各缓存 4096 个词元，逐请求相加就是 <strong>1.5
+GiB</strong>。一条请求再写入一个词元的 KV，数据量就增加 <strong>96
+KiB</strong>。如果 4 条请求各写入一个，总共增加 <strong>384
+KiB</strong>。</p>
+<p>这个算法得到的是<strong>逐条请求数出来的 KV
+数据量</strong>。估算实际显存时，共享的块只算一次，已分配但还没写满的块则要按分配大小计入。推理时还可能有块表、量化所需的辅助数据、分配器预留空间和计算工作区等开销。分页引擎通常在跨到新块时才需要再分配整块空间，所以实际分配量可能是一阶一阶涨的。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/kv_state_overview_zh.svg">KV
+容量、物理块与共享示意图</a></p>
+<h3 id="请求变长时kv-存到哪里">5.1.3 请求变长时，KV 存到哪里？</h3>
+<p>分页缓存把显存划成固定大小的块，按需给请求分配。每条请求有一张<strong>块表（block
+table）</strong>，记录逻辑上第几段词元存在哪个物理块。注意力计算按块表读取历史
+K、V，所以同一条请求的块可以分散在显存里。请求长到下一块时再申请，最后一块没写满时会留一点空余。</p>
+<p>假设一个块能存 <strong>4 个词元</strong>，请求 A 从 8
+个输入词元开始。</p>
+<table>
+
+<thead>
+<tr>
+<th>步骤</th>
+<th>缓存怎么变？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>预填充处理第 1～8 个位置</td>
+<td>申请 P0、P1，各写入 4 个位置的 KV。</td>
+</tr>
+<tr>
+<td>预填充结束，采样出第 9 个词元</td>
+<td>第 9 个词元已经选出。它的 KV
+要等这个词元送进模型做前向时才会算出来。</td>
+</tr>
+<tr>
+<td>下一次前向处理第 9 个词元</td>
+<td>把第 9 个位置的 KV 写进 P2。引擎也可以在前向之前先预留 P2。</td>
+</tr>
+<tr>
+<td>再处理第 10 个位置</td>
+<td>继续写 P2 的剩余空间，可以沿用同一块。</td>
+</tr>
+</tbody>
+</table>
+<p>所以看日志时，可以分开记三件事。<strong>已经输出了几个词元、已经为几个位置写好
+KV、已经分配了几块显存</strong>。这三个数字各有自己的更新时间。</p>
+<h3 id="前缀怎么复用请求结束后块什么时候能回收">5.1.4
+前缀怎么复用？请求结束后，块什么时候能回收？</h3>
+<p>现在请求 B 到了。它从开头起的 8 个词元和 A 完全相同。假设生成 KV
+时的条件兼容，并且这两块可以共享，B 就可以直接引用 P0、P1，跳过这 8
+个位置的重复预填充。B 自己后续处理出来的 KV 放到 P3。因此，A 的块表是
+<strong>P0 → P1 → P2</strong>，B 的是 <strong>P0 → P1 →
+P3</strong>。两条请求一共使用 4 个物理块，共享的 P0、P1 保持原样。</p>
+<p><strong>怎样找到可以复用的前缀？</strong>
+系统要从第一个词元开始找最长的连续相同片段。如果第 9 个词元不同，即使第
+10 个碰巧一样，能匹配的前缀也只到第 8 个。Radix
+索引用一棵压缩前缀树管理这些路径。共同的开头只存一条路径，遇到词元不同的地方再分叉。插入新请求时，需要的话就把原有路径拆开，在分叉处接上新后缀。匹配出有多长后，引擎还要确认实际有多少词元的
+KV 能复用，例如是否有对应的完整块。</p>
+<p><strong>匹配到的 KV 也要能安全使用。</strong>
+先核对实际词元序列，再核对模型权重、适配器、位置编码及位置编号、缓存格式及精度等条件。服务有多个租户时，还要检查共享权限。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/kv_cache_backend_mechanisms_zh.svg">物理分页与前缀索引对照图</a></p>
+<table>
+
+<thead>
+<tr>
+<th>请求进度</th>
+<th>对应的块怎样处理？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A 结束，B 还在运行</td>
+<td>A 释放自己的引用。P0、P1 仍被 B 使用。P2 没有活动请求引用时，等 GPU
+完成相关读写后，就可以按策略保留或回收。</td>
+</tr>
+<tr>
+<td>B 也结束</td>
+<td>P0、P1
+的活动引用归零。确认没有在途读写后，可以保留给将来的请求复用，也可以驱逐。</td>
+</tr>
+<tr>
+<td>决定驱逐</td>
+<td>移除对应的前缀索引，更新分配状态，再把物理块归还空闲池，供新请求申请。</td>
+</tr>
+</tbody>
+</table>
+<p><strong>请求结束、引用归零和物理块重新可用，是三个时刻。</strong>
+容量紧张会促使系统驱逐冷缓存。判断某块现在能否释放，要核对活动引用和在途读写。调度器根据缓存池报告的可用块数和仍在使用的块，决定能接纳哪些请求、每轮推进多少，以及是否需要抢占。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/kv_cache_lifecycle_zh.svg">共享
+KV 的生命周期图</a></p>
+<h3 id="显存紧张时怎么办怎么判断优化有没有用">5.1.5
+显存紧张时怎么办，怎么判断优化有没有用？</h3>
+<p>缓存池空间不够时，可以先处理当前无人使用的冷缓存。仍未完成的请求如果需要让出空间，调度器可以<strong>抢占</strong>，也就是先暂停它，等资源够了再恢复。下面几种办法都能减轻
+GPU 的显存压力，各自的时间和计算成本不同。</p>
+<table>
+
+<thead>
+<tr>
+<th>办法</th>
+<th>省下什么？</th>
+<th>要付出什么代价？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>驱逐冷缓存</td>
+<td>收回暂时没有活动请求使用、且可安全释放的块。</td>
+<td>再遇到这个前缀，可能要重新预填充。</td>
+</tr>
+<tr>
+<td>抢占并换出</td>
+<td>把暂停请求的 KV 搬到其他存储，释放 GPU 上的空间。</td>
+<td>搬出去和恢复时搬回来都要花时间。</td>
+</tr>
+<tr>
+<td>抢占后重算</td>
+<td>释放被丢弃的 KV，无需另找地方保存它。</td>
+<td>恢复时要重算。首词元还没发出时，可能拉长首词元延迟（TTFT）。已经开始生成时，可能拉长输出间隔。两种情况都可能推高端到端延迟。</td>
+</tr>
+<tr>
+<td>改用紧凑表示或 KV 量化</td>
+<td>减少每个词元的缓存字节。</td>
+<td>需要相应的计算内核，可能增加还原开销，并需要检查输出质量。</td>
+</tr>
+</tbody>
+</table>
+<p>可以用 Notebook 跟一遍引用增加、减少以及容量不足时的处理。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/37_KV_Cache_Lifecycle_and_Capacity_Control.ipynb">Part
+02 · 37 KV Cache 生命周期与容量控制</a></p>
+<p>不同优化要看不同证据。分页主要省预留空间和碎片，前缀复用主要省重复的预填充，紧凑表示主要省每个词元的字节数。<strong>腾出显存可能让服务接得下更多请求。单个请求每轮解码有多快，还要看它读取历史
+KV 和做计算花了多久。</strong></p>
+<table>
+
+<thead>
+<tr>
+<th>观察到的现象</th>
+<th>优先检查什么？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>上下文一长，或并发一高，显存就不够</td>
+<td>先算每词元有多少 KV，再看块利用率。可以据此比较 GQA、MLA、分页和 KV
+量化各能省哪里。</td>
+</tr>
+<tr>
+<td>重复前缀很多，TTFT 却没下降</td>
+<td>检查索引匹配了多少、实际复用了多少，接着看排队时间和剩余后缀有多长。</td>
+</tr>
+<tr>
+<td>缓存紧张时经常抢占，少数请求特别慢</td>
+<td>统计驱逐、换出、重算发生了几次和花了多久，再对照长尾延迟。</td>
+</tr>
+<tr>
+<td>缓存空间够，吞吐还是低</td>
+<td>接着检查批次怎么组织、请求怎么调度，以及每轮实际推进了多少词元。</td>
+</tr>
+</tbody>
+</table>
+<p>比如要测<strong>前缀缓存有没有用</strong>，可以用同一批请求对照关闭和开启缓存，固定模型、负载和生成设置，分别记录首次建缓存和后续热复用的结果。对照<strong>实际复用词元数、驻留块数、TTFT、吞吐和失败请求</strong>。像上面的
+B，复用 8 个词元省的是这段预填充。如果 B
+还在排队，或者剩余后缀很长，TTFT
+的降幅可能很小。保留太多旧前缀也可能挤压新请求的空间。把这些数据放在一起，就能看清具体省了哪笔成本。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/07_benchmark_and_decision.md">基准与决策</a></p>
 <h2 id="教程作业打卡-3">5.2 教程作业打卡</h2>
+<h3 id="最小打卡-3">5.2.1 最小打卡</h3>
+<p>（1）【必做 · 计算】KV 容量基线 模型 24 层、每层 8 个 KV 头、头维
+128、KV 用 fp16（每元素 2 字节）。两个请求各驻留 4096 个 token
+的缓存。</p>
+<p>（1.1）两份缓存合计的逻辑 K/V 字节数是多少（用 GiB 表示）？ 回答：
+逻辑 K/V 字节数 = 2 * L * H * D * t_bypes * S * B 2 * 24 * 8 * 128 * 2 *
+4096 * 2 (Bytes) = 0.75 GiB</p>
+<p>（1.2）单个请求再生成 1 个 token，新增多少逻辑 K/V？ 回答：
+根据(1.1)可知， 单个请求单个token占用的逻辑KV字节数= (0.75 * 1024 * 1024
+KiB)/(4096 * 2) = 96 KiB，所以，单个请求再生成 1 个 token，新增逻辑 K/V
+96 KiB。</p>
+<p>（1.3）两个请求各生成 1 个 token，合计新增多少？ 回答：96 KiB * 2 =
+192 KiB。</p>
+<hr />
+<p>（2）【必做 · 计算 + 辨析】GQA 与低位宽的影响 沿用 4 请求、4096
+token、24 层、头维 128 的条件（原文基线为 1.5 GiB）。</p>
+<p>（2.1）改用 GQA，把 KV 头从 8 降到 2，容量变为多少？
+回答：基线中需要8个不同的注意力头就需要8组K/V，改用GQA时把 KV 头从 8
+降到
+2，此时每4个注意力头使用同一组K/V，那么只需要两组K/V，K/V头变成原来的1/4，其余条件不变，最终需要逻辑K/V
+容量也变为原来的1/4，即0.375GiB。</p>
+<p>（2.2）若保持 8 个 KV 头、但把 KV 改为 INT8（1 字节），容量变为多少？
+回答： 根据公式：逻辑 K/V 字节数 = 2 * L * H * D * t_bypes * S *
+B，此时t_bypes由原来的2变成现在的1，即变成原来的1/2，其余条件不变，最终需要逻辑K/V
+容量也变为原来的1/2即为0.75 GiB。</p>
+<p>（2.3）辨析：容量从 1.5 GiB
+降下来了，能否据此说"单步解码变快了"？为什么？ 回答：容量从 1.5 GiB
+降下来了，描述的是逻辑KV缓存容量下降来了，推理服务可能能接纳更多请求，但每条请求仍需读取自己的历史状态。影响单步解码时间的因素有多个如：排队等待时间、批次大小、是否已经开启缓存共享、开启情况下能否实现前缀复用、缓存读写时间等，都会影响单步解码的时间，KV缓存容量下降来了对这些影响因素或存在或不存在，并没有绝对的直接关系，无法据此说明"单步解码变快了"，实际场景下需观察实际显存占用、实际单步解码时间。</p>
 <h1 id="task4">6、Task4·</h1>
 <h2 id="重点内容-4">6.1 重点内容</h2>
 <h2 id="教程作业打卡-4">6.2 教程作业打卡</h2>
