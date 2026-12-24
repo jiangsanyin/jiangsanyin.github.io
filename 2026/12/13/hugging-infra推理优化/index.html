@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-24T13:00:42.200Z">
+<meta property="article:modified_time" content="2026-12-24T13:42:54.370Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          23k 字
+          27k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          191 分钟
+          227 分钟
         
       </span>
     
@@ -1919,9 +1919,318 @@ B，此时t_bypes由原来的2变成现在的1，即变成原来的1/2，其余�
 <p>（2.3）辨析：容量从 1.5 GiB
 降下来了，能否据此说"单步解码变快了"？为什么？ 回答：容量从 1.5 GiB
 降下来了，描述的是逻辑KV缓存容量下降来了，推理服务可能能接纳更多请求，但每条请求仍需读取自己的历史状态。影响单步解码时间的因素有多个如：排队等待时间、批次大小、是否已经开启缓存共享、开启情况下能否实现前缀复用、缓存读写时间等，都会影响单步解码的时间，KV缓存容量下降来了对这些影响因素或存在或不存在，并没有绝对的直接关系，无法据此说明"单步解码变快了"，实际场景下需观察实际显存占用、实际单步解码时间。</p>
+<h3 id="学有余力增项1-2">5.2.2 学有余力增项1</h3>
+<p>（1）【增项1 · 简答 + 计算】分页、块表与引用计数<br />
+分页块大小为 4 个 token。请求 A 的 8 个提示词位置写入物理块 P0、P1。</p>
+<p>（1.1）预填充结束后采出第 9 个词元，下一次前向处理该词元并写入它的
+K/V 时，需要第几块？处理第 10 个位置时呢？</p>
+<p>（1.2）请求 B 与 A 的前 8
+个词元相同，且模型权重、适配器、位置编码与编号、缓存表示一致，权限允许共享。B
+引用哪些块、再申请哪一块？</p>
+<p>（1.3）A 结束后，P0、P1、P2 各自能否回收？</p>
+<p>（1.4）为什么"输出进度""有效缓存长度""物理块分配"要分别记录？</p>
+<hr />
+<p>（2）【增项1 · 简答】前缀命中条件<br />
+B 与 A 的文本前 8 个词元相同。下列情况哪些仍然可以复用 A 的
+K/V？逐条判断并说明理由。</p>
+<p>（2.1）两次请求用了不同模型权重；2. adapter 不同；3. 分词结果不同；4.
+位置编号不同；5. 缓存精度不同；6. 租户权限不允许访问共享状态。</p>
+<h3 id="学有余力增项2-1">5.2.3 学有余力增项2</h3>
+<p>（1）【增项2 · 计算 + 追问】前缀复用的真实收益<br />
+某请求 20 个输入 token，后端确认前 15 个命中可复用前缀。未命中时这 20 个
+token 的预填充约耗时 40 ms。</p>
+<p>（1.1）本请求实际需要预填充多少个 token？</p>
+<p>（1.2）假设预填充耗时与 token
+数成正比，命中后的预填充约耗时多少？省下多少？</p>
+<p>（1.3）追问一：省下的时间是否一定等量反映到 TTFT 下降？</p>
+<p>（1.4）追问二：复用有没有减少"重复计算"？有没有减少"每条请求读取自己的历史状态"？</p>
 <h1 id="task4">6、Task4·</h1>
 <h2 id="重点内容-4">6.1 重点内容</h2>
+<h3 id="调度器每轮要决定什么">6.1.1 调度器每轮要决定什么？</h3>
+<p>上一节讲了 KV Cache
+怎样分配和回收。<strong>服务下一轮能处理哪些请求，也取决于还有多少可用的
+KV 块。</strong></p>
+<p>假设 A、B、C 三条请求正在逐词元生成，这时来了一个长输入请求 D。如果把
+D 的输入一口气做完预填充（Prefill），A、B、C
+可能要多等一会儿才能继续解码（Decode）。如果总把机会留给解码，D
+又可能迟迟拿不到第一个词元。<strong>调度器每轮都要决定谁能运行，以及各自推进多少个词元位置。</strong></p>
+<p>请求到了可以先排队。<strong>准入</strong>是调度器确认有位置和缓存空间后，允许它进入活跃请求集合。挑选本轮工作时，要一起看这四项。</p>
+<table>
+
+<thead>
+<tr>
+<th>调度器要看什么？</th>
+<th>在这个例子里是什么意思？</th>
+<th>资源紧张或等得太久时怎么办？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>活跃槽位</td>
+<td>如果最多同时保留 4 条活跃请求，A、B、C 已占 3 个槽位，D 可以争取第 4
+个。</td>
+<td>等其他请求结束，或在安全边界暂停某个请求。</td>
+</tr>
+<tr>
+<td>KV 容量</td>
+<td>D 能否写入新的 KV？A、B、C 的历史 KV 能否继续保留？</td>
+<td>回收可释放的缓存块，再判断能否准入或是否需要抢占。</td>
+</tr>
+<tr>
+<td>单轮词元预算</td>
+<td>如果一轮最多处理 8 个位置，先给 A、B、C 各 1 个解码位置，D
+就还可以处理 5 个输入位置。</td>
+<td>缩小预填充块，或把一部分工作留到后面。</td>
+</tr>
+<tr>
+<td>等待目标</td>
+<td>已有请求的输出间隔和新请求的首词元等待，哪些已经需要优先照顾？</td>
+<td>调整优先级或阶段配额。负载过高时，可以限制新请求进入。</td>
+</tr>
+</tbody>
+</table>
+<p>这里的 4 个槽位、8
+个位置和优先照顾解码，都是为了算清楚例子设定的。实际运行时，调度器在每轮开始前读取队列、活跃请求和缓存余量。执行完成后，它根据实际结果更新进度、完成状态和缓存引用，再用更新后的状态安排下一轮。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/serving_iteration_feedback_zh.svg">服务迭代反馈图</a></p>
+<h3 id="连续批处理怎样在轮次之间补位">6.1.2
+连续批处理怎样在轮次之间补位？</h3>
+<p>固定批次通常要等同批请求都完成，才把新请求加入运行批次。如果 B
+提前结束，A 和 C 还要继续生成，B
+空出的槽位可能闲一段时间。<strong>连续批处理</strong>允许在一轮结束、请求状态更新之后，移除已经完成的请求，并让满足准入条件的新请求补进下一轮。它让服务更充分地使用空出的槽位。每条请求的单步解码耗时仍需实测。</p>
+<p>B 结束后，调度器会看到一个空槽位，之前给 B
+的解码预算也可以重新分配。至于能腾出多少显存，要等缓存管理器确认。B
+用过的块可能还被其他请求引用，也可能继续留在前缀缓存里。同步好完成状态、批次成员和缓存引用，可以避免把
+B 重复排进下一轮，或把仍有人使用的块提前分给新请求。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-CONTINUOUS-BATCHING_Continuous_Batching.ipynb">连续批处理
+Notebook</a></p>
+<h3 id="分块预填充怎样兼顾新老请求">6.1.3
+分块预填充怎样兼顾新老请求？</h3>
+<p>接着看 A、B、C 和 D。假设 D 有 <strong>20
+个输入词元需要计算</strong>，缓存够用，每轮最多处理 <strong>8
+个位置</strong>。A、B、C 每轮各推进 1 个解码位置，D
+使用剩下的预算。再假设 B 恰好在第一轮生成完毕。</p>
+<table style="width:100%;">
+
+<thead>
+<tr>
+<th>轮次</th>
+<th style="text-align: right;">D 开始时还剩几个输入？</th>
+<th>本轮安排</th>
+<th>轮末发生了什么？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td style="text-align: right;">20</td>
+<td>A、B、C 各解码 1 个位置，D 预填充 5 个位置。</td>
+<td>B 结束并释放活动引用，D 剩 15 个输入。</td>
+</tr>
+<tr>
+<td>2</td>
+<td style="text-align: right;">15</td>
+<td>A、C 各解码 1 个位置，D 预填充 6 个位置。</td>
+<td>D 剩 9 个输入。</td>
+</tr>
+<tr>
+<td>3</td>
+<td style="text-align: right;">9</td>
+<td>A、C 各解码 1 个位置，D 预填充 6 个位置。</td>
+<td>D 剩 3 个输入。</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align: right;">3</td>
+<td>A、C 各解码 1 个位置，D 预填充最后 3 个位置。</td>
+<td>D
+完成预填充，从最后一个输入位置的输出中采出首词元，后续进入解码。</td>
+</tr>
+</tbody>
+</table>
+<p>第四轮实际只用 <strong>5 个位置</strong>。D
+已经没有更多输入要做预填充，采出首词元也不用再占一个输入位置。接下来把这个首词元送回模型做前向时，才会处理它对应的新位置。表里每行是一轮执行，持续多久要看这轮具体做了什么。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/serving_round_budget_zh.svg">四轮词元预算示意图</a></p>
+<p>这样安排，A 和 C 每轮都能继续生成，D
+也在逐步完成预填充。<strong>块太大</strong>可能让一轮拖得很久，拉长 A 和
+C 的输出间隔。<strong>块太小</strong>则会增加轮次和提交开销，也可能降低
+GPU 上的矩阵计算效率。D
+的首词元延迟（TTFT）也要把排队和各轮预填充耗时都算进去，最后和已有请求的输出间隔、整体吞吐一起比较。</p>
+<p>前缀命中会改变这笔账。还是 20 个输入，如果前 15 个位置的 KV
+<strong>确实可以复用</strong>，调度器就只需给剩余 5
+个位置安排预填充工作，按第一轮的预算便有机会完成。前提是引擎已经确认命中、检查容量并建立对缓存块的引用。</p>
+<h3 id="同样处理-8-个位置为什么耗时会不同">6.1.4 同样处理 8
+个位置，为什么耗时会不同？</h3>
+<p>这里的「8
+个位置」方便限制一轮接多少工作。要知道请求等多久，还得测这一轮实际用了几毫秒。下面的数字用来演示这个区别。</p>
+<table>
+<thead>
+<tr>
+<th>一轮里安排了什么？</th>
+<th style="text-align: right;">处理的位置数</th>
+<th style="text-align: right;">假设耗时</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3 个解码位置，加 5 个预填充位置</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">6 ms</td>
+</tr>
+<tr>
+<td>8 条长上下文请求各解码 1 个位置</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">10 ms</td>
+</tr>
+</tbody>
+</table>
+<p>第二轮虽然也只处理 8 个新位置，但可能要读更多历史
+KV。预填充和解码的矩阵形状也不同，再加上精度、计算内核和执行路径的差别，同样的词元预算可能对应很不同的耗时。计算和搬运如果有重叠，要看哪项工作真正挡住了后面的步骤。做记录时，可以把<strong>本轮跑了哪些请求、各自在做预填充还是解码、上下文有多长、这一轮花了多久</strong>放在一起看。</p>
+<p>MoE
+模型还要看词元怎样分给专家。即使这一轮的词元总数一样，分到各专家的词元数也可能不同，形成大小不同的矩阵。<strong>服务调度器</strong>选哪些请求进批次，<strong>模型路由器</strong>给词元选专家，<strong>专家放置策略</strong>决定专家在哪些设备上。如果专家分布在多张卡上，还要测跨卡交换的成本。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/INF-MOE-EXECUTION_MoE_Inference_Dispatch_and_Expert_Execution.ipynb">MoE
+专家执行 Notebook</a></p>
+<h3 id="cpu-准备数据搬运和-gpu-计算能同时进行吗">6.1.5 CPU
+准备、数据搬运和 GPU 计算能同时进行吗？</h3>
+<p>可以，前提是几项工作之间的依赖允许。比如 GPU 正在算这一批，CPU
+可以准备下一批独立的输入。输入也可以提前搬到
+GPU。如果下一轮需要刚采出的词元，相关准备就要等这个词元出来。每批真正开始计算前，还是得等<strong>自己的输入准备好，算它的设备也有空</strong>。</p>
+<p>用两批工作的假设时间线看，批 A 在 <strong>4～10 ms</strong> 计算，批
+B 的输入可以在 <strong>4～6 ms</strong> 搬运。批 B 的输入在第 <strong>6
+ms</strong> 已经就绪，仍要等 GPU 在第 <strong>10 ms</strong> 算完
+A，才能开始自己的计算。B 的搬运占用了 2 ms 的传输资源。这 2 ms 都发生在
+A 计算期间，所以等 A 算完时，B 可以直接开始计算。</p>
+<p><strong>能省下多少等待，要看搬运有没有推迟后续计算。</strong>
+测量时可以分别记录总耗时、确实挡住后续工作的传输时间，以及设备空等的间隙。缓冲区要保留到读写都结束，增加线程或
+GPU 流也要遵守这个依赖。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/07_execution_overlap_timeline.svg">准备、搬运与计算的时间线</a></p>
+<h3 id="什么时候考虑把-prefill-和-decode-拆开">6.1.6 什么时候考虑把
+Prefill 和 Decode 拆开？</h3>
+<p>同一个推理实例里，可以先调预填充的分块大小，以及每轮留给两个阶段的配额。如果长输入和解码仍经常争抢同一批执行资源，可以评估
+<strong>Prefill/Decode 分离（PD 分离）</strong>。比如用一组 GPU
+专做预填充，另一组专做解码。预填充池处理完输入后，要把解码所需的 KV
+交给解码池，后续生成才能继续。</p>
+<p>假设 D 在预填充池已经算完，但解码池没有空闲 KV 块接收它。D
+仍然要等，预填充池也可能暂时替它留着 KV。评估 PD
+时，要把<strong>跨池传输、解码池等待、两个池的负载是否匹配</strong>都算进去。两侧设备或执行方式不同时，还要确认
+KV
+格式能否对接。交接失败时，要看能否回到原池继续处理，或通过重算恢复。</p>
+<p>另一种拆法叫<strong>注意力与 FFN
+解耦（AFD）</strong>，它把模型每层里的注意力和前馈计算交给不同资源。PD
+主要在两个生成阶段之间交接 KV，AFD
+则在层内计算衔接时传递中间激活，传的内容和次数都不同。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/08_distributed_inference_and_parallelism.md">分布式推理与并行</a></p>
+<h3 id="比较推理后端时该看哪些证据">6.1.7
+比较推理后端时，该看哪些证据？</h3>
+<p>对比 vLLM、SGLang
+等后端时，可以先问这次想解决哪个问题，再核对所用版本和配置里实际开启了什么。分页和前缀复用可以同时使用，批次补位和分块预填充也可以配合。同一个后端可以支持多种机制。</p>
+<table>
+
+<thead>
+<tr>
+<th>想弄清的问题</th>
+<th>要看的机制</th>
+<th>可以记下的证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>显存够不够，已有前缀能省多少计算？</td>
+<td>分页分配、前缀索引和复用</td>
+<td>空闲块数、实际复用词元数、首词元延迟</td>
+</tr>
+<tr>
+<td>有槽位空出来后，新请求多久能补进来？</td>
+<td>准入和连续批处理</td>
+<td>到达、准入、执行和完成的时间，逐轮批次成员</td>
+</tr>
+<tr>
+<td>长输入会不会让正在生成的请求等得太久？</td>
+<td>同实例的分块预填充和阶段配额</td>
+<td>每轮预填充与解码的配额、TTFT、生成间隔、吞吐</td>
+</tr>
+<tr>
+<td>拆开两个阶段后，请求是否整体更快？</td>
+<td>PD 分离、交接和请求路由</td>
+<td>两个池的排队与容量、KV 传输时间、端到端延迟 P99</td>
+</tr>
+</tbody>
+</table>
+<p>实测时，给两套配置发同一批请求，固定模型、到达方式、并发和生成设置。先从事件时间线定位等待发生在哪，再对照每轮的批次成员、阶段预算和缓存余量。最后一起看<strong>首词元延迟、输出间隔、整体吞吐、长尾延迟、显存和输出质量</strong>，判断这次改动到底改善了什么。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/vllm_sglang_serving_zh.svg">缓存、批次与阶段调度关系图</a>
+· <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/07_benchmark_and_decision.md">基准与决策</a></p>
 <h2 id="教程作业打卡-4">6.2 教程作业打卡</h2>
+<p>https://github.com/datawhalechina/hugging-infra/issues/365</p>
+<h3 id="最小打卡-4">6.2.1 最小打卡</h3>
+<p>（1）【必做 · 计算】准入与预算
+以对应的<code>inference_optimization/05_serving_scheduling_and_pd.md</code>文档所举示例为题目背景。</p>
+<p>（1.1）长输入请求 D（20 个未缓存输入词元）能否进入第 4 个槽位？
+题目背景中假设本轮词元预算为8，服务端最多保留4个活跃请求，而3个解码请求每轮各推进一个位置，所以在缓存足够容纳新块的前提下，第四个请求“长输入请求D”
+可以进入第四个槽位。</p>
+<p>（1.2）若采用"先保护已有解码"的安排，三个解码先各占 1
+个位置，本轮还能给 D 分配多少个预填充位置？
+题目背景中假设本轮词元预算为8，采用"先保护已有解码"的安排，而3个解码请求每轮各推进一个位置，所以优先为三个解码请求各分配一个位置，本轮剩余还能给
+D 分配<code>（8-3）= 5</code>个预填充位置。</p>
+<p>（1.3）"8"是不是通用硬件常数？
+不是。这只是文档中随便给出一个数字作为每轮的词元预算。另外，优先保留三个解码位置也是示例规则，也不是所有调度策略的固定规则。</p>
+<p>（1.4）只按队列顺序选请求、选完才发现没空间写 KV，会出什么问题？
+无法立即进入活跃请求集合往下执行，需要在释放可安全释放缓存块后，再判断能否准入或是否需要抢占。所以在</p>
+<hr />
+<p>（2）【必做 · 计算】四轮调度表<br />
+调度规则：每轮先用满词元预算 8，先给每个仍在解码的请求各分配 1
+个位置，剩余位置全部给 D 做预填充。<br />
+构造事件：D 有 20 个未缓存输入词元；第 1 轮结束时 B
+完成并释放活动引用，此后只剩 A、C
+解码；缓存始终足够、各轮都能接纳安排的工作。<br />
+请逐轮写出"本轮开始时 D 剩余输入""选中工作""本轮词元数""本轮结束后 D
+剩余"，并核对每轮是否超预算。</p>
+<hr />
+<p>（3）【必做 · 简答】连续批处理 vs 固定批次</p>
+<p>（3.1）固定批次的补位时机是什么？连续批处理在什么时候补位？</p>
+<p>（3.2）连续批处理是否保证每个请求的单步计算更快？</p>
+<p>（3.3）请求"结束了"，它关联的 KV 是否立刻全部变成空闲块？</p>
+<h3 id="学有余力增项1-3">6.2.2 学有余力增项1</h3>
+<p>（1）【增项1 · 计算 + 辨析】前缀命中改变本轮工作量<br />
+D 有 20 个输入词元，其中 15 个命中可复用前缀，本轮预算 8、另有 A/C
+两个解码各占 1。</p>
+<ol type="1">
+<li>本轮 D 实际需要预填充多少个 token？</li>
+<li>本轮还剩多少预算可以给 D？能否在本轮处理完它的后缀？</li>
+<li>辨析：只要"文本相同"就能跳过这 15 个 token 的计算吗？</li>
+</ol>
+<p>（2）【增项1 · 计算 + 辨析】词元数相同 ≠ 一轮成本相同<br />
+构造两轮，都处理 8 个位置：</p>
+<ul>
+<li>轮 X：3 个解码位置 + 5 个预填充位置，耗时 6 ms；</li>
+<li>轮 Y：8 个长上下文请求各解码 1 个位置，耗时 10 ms。</li>
+</ul>
+<ol type="1">
+<li>两轮的词元数相同吗？耗时相同吗？</li>
+<li>为什么耗时不同？</li>
+<li>这说明"词元预算"是什么？应把什么一起记录？</li>
+<li>这组 6 ms / 10 ms 能预测真实设备性能吗？</li>
+</ol>
+<h3 id="学有余力增项2-2">6.2.3 学有余力增项2</h3>
+<p>（1）【增项2 · 简答】依赖与重叠<br />
+选定批次后，CPU 准备下一轮输入、GPU
+执行当前轮，必要的搬运与状态交接可以与独立计算重叠。</p>
+<ol type="1">
+<li>增加流或线程，能否消除数据依赖？</li>
+<li>本批计算要等什么？缓冲区要保留到什么时候？</li>
+<li>计时应区分哪三段时间？</li>
+</ol>
+<p>（2）【增项2 · 简答】什么时候才考虑 PD 分离</p>
+<ol type="1">
+<li>在单实例里，调整顺序是什么？</li>
+<li>PD 分离后，新增了哪两个必须满足的条件？</li>
+<li>拆分是否消除了容量约束？</li>
+<li>AFD（注意力–FFN 解耦）和 PD 分离有什么不同？</li>
+</ol>
+<p>（3）【增项2 · 简答辨析】机制层次与"路由"概念</p>
+<ol type="1">
+<li>"分页是 vLLM 独有、前缀复用是 SGLang 独有"——错在哪？</li>
+<li>MoE 场景里说的三种"路由"分别指什么？为什么不能混为一谈？</li>
+</ol>
 <h1 id="task5">7、Task5·</h1>
 <h2 id="重点内容-5">7.1 重点内容</h2>
 <h2 id="教程作业打卡-5">7.2 教程作业打卡</h2>
