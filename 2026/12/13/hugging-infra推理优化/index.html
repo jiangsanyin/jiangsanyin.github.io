@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-24T15:19:56.000Z">
+<meta property="article:modified_time" content="2026-12-25T04:42:31.360Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -2100,10 +2100,12 @@ B 的输入可以在 <strong>4～6 ms</strong> 搬运。批 B 的输入在第 <s
 ms</strong> 已经就绪，仍要等 GPU 在第 <strong>10 ms</strong> 算完
 A，才能开始自己的计算。B 的搬运占用了 2 ms 的传输资源。这 2 ms 都发生在
 A 计算期间，所以等 A 算完时，B 可以直接开始计算。</p>
-<p><strong>能省下多少等待，要看搬运有没有推迟后续计算。</strong>
-测量时可以分别记录总耗时、确实挡住后续工作的传输时间，以及设备空等的间隙。缓冲区要保留到读写都结束，增加线程或
-GPU 流也要遵守这个依赖。<a
-target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/07_execution_overlap_timeline.svg">准备、搬运与计算的时间线</a></p>
+<figure>
+<img
+src="https://files.seeusercontent.com/2026/12/25/6mOu/20261225124216238.png" srcset="/img/loading.gif" lazyload
+alt="image.png" />
+<figcaption aria-hidden="true">image.png</figcaption>
+</figure>
 <h3 id="什么时候考虑把-prefill-和-decode-拆开">6.1.6 什么时候考虑把
 Prefill 和 Decode 拆开？</h3>
 <p>同一个推理实例里，可以先调预填充的分块大小，以及每轮留给两个阶段的配额。如果长输入和解码仍经常争抢同一批执行资源，可以评估
