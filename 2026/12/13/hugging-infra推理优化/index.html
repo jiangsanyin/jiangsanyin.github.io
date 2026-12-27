@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-27T03:09:29.710Z">
+<meta property="article:modified_time" content="2026-12-27T05:36:07.360Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          35k 字
+          37k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          292 分钟
+          309 分钟
         
       </span>
     
@@ -2402,17 +2402,37 @@ target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-i
 量化</a> · <a
 target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/52_Quantization_Calibration_and_Error.ipynb">量化校准、范围与裁剪</a></p>
 <ul>
-<li><strong>权重这一路</strong>从模型文件开始。先看目标加载器能否认出压缩后的参数和缩放信息，再看线性层是在支持的低精度内核上算，还是先把权重恢复成浮点数再算。后者也能省存储或常驻空间，但转换会花时间。</li>
-<li><strong>激活与计算这一路</strong>要看推理时实际发生了什么。缩放可以用校准时定好的值，也可以在运行中现算。有些内核把转换和矩阵计算合到一起，有些要分开做。还要区分<strong>输入精度</strong>和<strong>累加精度</strong>。例如，矩阵乘法里每次做完一小部分乘加，留下的部分和可以用比输入更高的精度保存。改变运行时计算配置时，可以直接检查运行中的张量和内核。<a
+<li><p><strong>权重这一路</strong>从模型文件开始。先看目标加载器能否认出压缩后的参数和缩放信息，再看线性层是在支持的低精度内核上算，还是先把权重恢复成浮点数再算。</p>
+<p><strong>先恢复成浮点数再算，为什么还能省空间？</strong>
+假设磁盘上的模型文件保存的是 4 位权重和缩放信息，推理时展开的 FP16
+权重放在显存里，磁盘占用仍按那份 4
+位文件计算。<strong>常驻显存</strong>要看服务运行时长期保留哪份权重。如果
+GPU 平时保存的是 4 位权重，算到某一层时才把那一层的权重展开成
+FP16，用完就释放临时张量，那么权重的常驻占用仍然较小。展开的那一刻，4
+位权重和临时的 FP16
+权重会同时占用显存，算这一刻的显存用量时，两份都要加进去。<strong>峰值显存</strong>是整个测量期间显存占用的最高值，还包括当时的
+KV Cache 和计算工作区等。如果加载时就把整套权重展开成 FP16，并一直留在
+GPU 上，那么常驻权重就按整套 FP16
+的大小计算，权重压缩省下的是磁盘空间。临时恢复权重本身也会花时间。</p></li>
+<li><p><strong>激活与计算这一路</strong>要看推理时实际发生了什么。缩放可以用校准时定好的值，也可以在运行中现算。有些内核把转换和矩阵计算合到一起，有些要分开做。做矩阵乘法时，<strong>即使输入用的是较低精度，计算过程中也可以用更高的精度来累加各项乘积。</strong></p>
+<p>比如，计算结果矩阵中的某个元素时，要算
+<code>2 × 3 + 4 × 5 + 6 × 7</code>。假设参与相乘的这 6 个数都用 FP16
+表示，这就是本例的<strong>输入精度</strong>。先把前两项加起来，得到
+<code>6 + 20 = 26</code>。计算还没结束，接下来还要用这个中间结果（也叫「部分和」）继续往下加。此时，计算内核可以用
+FP32 保存 <strong>26</strong>，再用 FP32 把最后一项的乘积
+<strong>42</strong> 加进去，得到 <strong>68</strong>。这里的 FP32
+就是<strong>累加精度</strong>。</p>
+<p>这个例子里的小整数用 FP16
+也能精确表示。实际模型中，一次可能要把成千上万个带小数的乘积加起来。用更高的精度累加，可以减少反复相加时产生的舍入误差。因此，检查低精度推理时，除了看输入张量的数据类型，还要看计算内核实际用什么精度累加。<a
 target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/53_Activation_Quantization_and_SmoothQuant.ipynb">SmoothQuant
 与整数 W8A8</a> · <a
 target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/41_FP8_Runtime_Low_Precision_Paths.ipynb">FP8
-执行路径</a></li>
-<li><strong>KV 这一路</strong>要跟着请求看。新词元不断追加
+执行路径</a></p></li>
+<li><p><strong>KV 这一路</strong>要跟着请求看。新词元不断追加
 KV，缓存除了保存压缩后的数据，还可能要存缩放信息。有些方案先保留最近若干位置的高精度
 KV，再压缩较旧的位置，这段<strong>高精度窗口</strong>也要算进显存。每步读历史时，还要看内核能否直接用压缩格式，或需要先恢复再计算。<a
 target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/54_KV_Cache_Quantization_Strategies.ipynb">KV
-Cache 量化</a></li>
+Cache 量化</a></p></li>
 </ul>
 <h3 id="矩阵算得更快为什么整步可能更慢">7.1.4
 矩阵算得更快，为什么整步可能更慢？</h3>
@@ -2528,57 +2548,109 @@ target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-i
 
 <thead>
 <tr>
-<th style="text-align: left;">对象或手段</th>
-<th style="text-align: left;">主要瓶颈／主要减少什么</th>
-<th style="text-align: left;">不能替代什么</th>
-<th style="text-align: left;">至少一个验证指标或直接证据</th>
+<th>对象或手段</th>
+<th>主要瓶颈／主要减少什么</th>
+<th>不能替代什么</th>
+<th>至少一个验证指标或直接证据</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;">权重量化</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
+<td>权重量化</td>
+<td>权重文件太大，或推理时读取权重太费带宽。低位宽权重可以缩小文件，运行时以压缩格式保存和读取还能减少权重的显存占用和读取量。</td>
+<td>KV Cache 量化。长上下文和并发导致的 KV 增长要单独管。</td>
+<td>比较权重文件大小、加载后的权重显存占用，并用同一组任务检查答案正确率。</td>
 </tr>
 <tr>
-<td style="text-align: left;">激活与计算低精度</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
+<td>激活与计算低精度</td>
+<td>主要针对中间张量读写和矩阵计算。低位宽可减少数据搬运，硬件和内核支持时还可能加快计算。</td>
+<td>权重和 KV
+的存储优化。它们各自用什么格式保存在显存里，要分别设置和检查。</td>
+<td>核对实际执行的内核、输入和累加精度，再比较包含缩放与格式转换的完整耗时。</td>
 </tr>
 <tr>
-<td style="text-align: left;">分页分配与生命周期管理</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
+<td>分页分配与生命周期管理</td>
+<td>主要解决 KV
+空间怎样分配和回收。按需分块可以减少预留空间的浪费，请求结束后可安全回收不用的块。</td>
+<td>KV Cache
+量化和前缀复用。每个词元的缓存大小由存储格式决定，跨请求复用还要匹配前缀。</td>
+<td>看块占用、空闲块数及尾块利用率，并通过引用计数和回收日志核对块何时归还。</td>
 </tr>
 <tr>
-<td style="text-align: left;">Prefix Cache 前缀复用</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
+<td>Prefix Cache 前缀复用</td>
+<td>多条请求开头相同，可以共享已经算好的前缀
+KV，省掉该段重复的预填充计算。</td>
+<td>KV Cache 量化和解码优化。命中的前缀仍要占空间，解码时仍要读取历史
+KV。</td>
+<td>记录实际复用了多少词元，并用同一批请求对比冷请求和热命中时的首词元延迟（TTFT）。</td>
 </tr>
 <tr>
-<td style="text-align: left;">KV Cache 量化</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"></td>
+<td>KV Cache 量化</td>
+<td>主要缓解长上下文和高并发带来的 KV 容量压力，也可能减少解码时读取的
+KV 字节数。</td>
+<td>分页分配、回收和前缀复用。压缩后仍要管理这些缓存块，并判断哪些前缀可以共享。</td>
+<td>比较实际 KV 占用，计入缩放信息和保留的高精度部分。再测
+TPOT，检查压缩和读取恢复开销的影响。</td>
 </tr>
 </tbody>
 </table>
 <p>再回答：为什么“文件更小”“前缀已命中”和“KV
 位宽已降低”，都不能单独证明服务中的 Decode 一定变快？</p>
+<p>回答：</p>
+<ol type="1">
+<li><strong>文件更小，说明磁盘上的权重更省空间。</strong> 比如磁盘存的是
+4 位权重，加载时却把整套权重展开成
+FP16，再用原来的内核计算。这样文件虽然小了，Decode
+每步仍可能读取同样多的权重、做同样的计算。如果每步还要临时展开，转换也会花时间。</li>
+<li><strong>前缀已命中，主要省掉这段输入的重复 Prefill。</strong>
+比如新请求复用了开头 100 个词元的 KV，可以跳过这 100
+个位置的预填充，更早拿到首词元。开始 Decode 后，新词元做 Attention
+时仍要读取这些历史 KV，所以后续词元的生成间隔未必缩短。</li>
+<li><strong>KV 位宽降低，主要省的是缓存空间。</strong>
+读取的数据可能少了，但写入时要量化，读取时也可能要按缩放系数恢复，再做
+Attention。如果新增的转换时间抵掉了少读数据省下的时间，每步还是可能一样慢，甚至更慢。</li>
+</ol>
+<p>要判断服务里的 Decode
+是否变快，可以固定模型、请求、上下文长度、并发和生成规则，对照实测
+<strong>TPOT</strong>，也就是首词元之后平均每生成一个词元花多久。</p>
 <hr />
 <p>（2）完成 <a
 target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/54_KV_Cache_Quantization_Strategies.ipynb">Part
 02 · 54 KV Cache 量化</a>的 <strong>Step 4 CPU
 基础练习</strong>，提交测试通过截图。此前已经完成过该练习的，可以复用截图，但需重新完成下面的组合分析。</p>
+<figure>
+<img
+src="https://files.seeusercontent.com/2026/12/27/yo0D/20261227133558345.png" srcset="/img/loading.gif" lazyload
+alt="image.png" />
+<figcaption aria-hidden="true">image.png</figcaption>
+</figure>
 <p>结合代码或实验记录，简要说明：</p>
 <p>（2.1）教学实现中 K、V 分别沿哪个维度统计范围？两者的 scale
-形状是什么？ （2.2）高精度残留窗口满后，哪些旧状态被转存？下一次
-Attention 怎样按原顺序读取完整历史？
-（2.3）理论打包字节与实际状态字节为什么可能不同？为什么缓存变小仍可能不加速？</p>
+形状是什么？ 回答：输入形状是
+<code>[batch, heads, tokens, head_dim]</code>。对
+<strong>K</strong>，在同一个样本和头里，固定一个特征通道，沿词元维
+<code>dim=-2</code> 找绝对值最大的数，所以每个通道有一个 scale，形状是
+<code>[batch, heads, 1, head_dim]</code>。对
+<strong>V</strong>，固定一个词元，沿特征维 <code>dim=-1</code>
+找绝对值最大的数，所以每个词元有一个 scale，形状是
+<code>[batch, heads, tokens, 1]</code>。比如输入都是
+<code>[1, 2, 5, 8]</code>，K 的 scale 是 <code>[1, 2, 1, 8]</code>，V
+的是 <code>[1, 2, 5, 1]</code>。</p>
+<p>（2.2）高精度残留窗口满后，哪些旧状态被转存？下一次 Attention
+怎样按原顺序读取完整历史？ 回答：先把新词元的 K、V
+接到高精度窗口末尾。只有追加后超过窗口上限，才把最早的那几个位置量化、存成新的一段。比如窗口只留
+2 个词元，原来留着第 3、4 个，现在追加第 5、6 个，就把 3、4
+转存为新的量化段，5、6 继续保留高精度。已经量化的第 1、2
+个位置保持原样。下次 Attention 需要完整历史时，教学实现先用各段的 scale
+恢复旧 K、V，再按顺序把恢复的第 1～4 个位置和高精度的第 5～6
+个位置拼起来。</p>
+<p>（2.3）理论打包字节与实际状态字节为什么可能不同？为什么缓存变小仍可能不加速？
+回答：默认量化码理论上只需 4 位，真打包时两个码可以装进 1
+个字节。教学代码用 <code>int8</code> 张量直接保存码值，所以实际每个码用
+1 个字节。完整状态还要算上各段的 scale
+和没量化的高精度窗口。理论打包的状态总量也计入后两项，只是把码值按 4
+位打包来估算。读取时，教学实现还要逐段恢复成浮点、再拼出完整历史。这个临时张量要占空间，恢复和拼接也要花时间，所以常驻缓存变小了，单步
+Decode 还是可能没变快。</p>
 <hr />
 <p>（3）组合场景判断（200～300 字或等价条目）：</p>
 <p>请求 A、B
@@ -2590,6 +2662,19 @@ KV 完成 Prefill，留下前缀块 P0、P1。随后服务将默认 KV 表示切
 已经安全复用了低精度前缀，只要扩大并发，就能同时保持现有命中、降低峰值显存并改善
 TPOT。</p>
 <p>请写清：扩大并发前还要核对哪些命中与容量证据？至少比较哪三项指标或直接证据？出现什么结果时，你会认为值得继续复测，什么情况下应先暂停并补证？</p>
+<p>回答：</p>
+<ol type="1">
+<li>先查 B
+实际读到的块是什么精度，读取内核能否处理这种格式，以及有没有转换或重算记录。A
+留下的是 FP16 块，改默认值后还要核对旧块。再对照 B
+的块表、引用计数和回收日志。只要 B 还在用
+P0、P1，就应保留活动引用，等引用归零且在途读写结束后才能回收。</li>
+<li>用同一批请求和同样的并发做对照，至少比较实际复用的词元数、峰值显存和
+TPOT。核算 KV 容量时，还要看空闲块数，并计入缩放信息和高精度残留。</li>
+<li>题里「块已回收」和「B
+还在读」对不上，应先暂停扩大并发，查清是日志有误还是块真的被提前回收。确认复用安全、回答质量达标、显存确有节省且
+TPOT 达标后，再逐步提高并发复测。</li>
+</ol>
 <h1
 id="task6目标负载复测与方案采用总结">8、Task6·目标负载复测与方案采用+总结</h1>
 <h2 id="重点内容-6">8.1 重点内容</h2>
