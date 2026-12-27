@@ -27,7 +27,7 @@
 <meta property="og:description" content="0、背景与环境 0.1 背景说明 此文件中学习引申自开源项目 hugging-infra。此开源项目中文名是“模型之下”，其中讲解了大模型基础设施相关内容，如大模型如何训练、如何推理，以及计算、显存和通信如何影响性能。 项目从两个维度来介绍其中内容：按章节part、按方向。按章节的话，就是像常见的课本教材一样，分章节渐近讲解。按方向的话，此项目目划分了如下多个方向：包括模型架构与训练 、后训练优化">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-12-13T13:19:17.000Z">
-<meta property="article:modified_time" content="2026-12-25T07:36:34.800Z">
+<meta property="article:modified_time" content="2026-12-27T02:19:35.600Z">
 <meta property="article:author" content="sanyinjiang">
 <meta property="article:tag" content="hugging-infra">
 <meta property="article:tag" content="推理优化">
@@ -238,7 +238,7 @@
       <span class="post-meta mr-2">
         <i class="iconfont icon-chart"></i>
         
-          29k 字
+          32k 字
         
       </span>
     
@@ -249,7 +249,7 @@
         
         
         
-          243 分钟
+          269 分钟
         
       </span>
     
@@ -2323,9 +2323,261 @@ KV，同时开启自动前缀缓存。SGLang 的 Radix
 路由器决定每个词元交给哪些专家，专家放置决定各个专家在哪张卡上。比如请求
 D 先被选进批次，D 的某个词元再被分给专家 2，而专家 2 可能部署在 GPU
 1。三个步骤处理的对象分别是请求、词元和专家，解决的是三个不同的问题。</p>
-<h1 id="task5">7、Task5·</h1>
+<h1
+id="task5权重激活与kv低精度执行">7、Task5·权重、激活与KV低精度执行</h1>
 <h2 id="重点内容-5">7.1 重点内容</h2>
+<h3 id="量化之前先看显存花在哪儿">7.1.1 量化之前，先看显存花在哪儿</h3>
+<p>前面讲调度时，有个限制是「显存里还有没有空闲的 KV
+块」。到了量化这一步，可以先问得更具体一点。是<strong>模型权重太大</strong>，一加载就快占满显存？还是模型能装下，但<strong>请求一多、上下文一长，KV
+Cache
+就装不下</strong>？两种情况消耗显存的地方不同，适合改的对象也不同。</p>
+<p><strong>量化</strong>可以理解为用更少的位来表示一批数值。比如用 8
+位表示原先用 16
+位保存的一组数，有机会省下存储和搬运，但能表示的数值也会发生变化。推理里常见的三个对象如下。</p>
+<table>
+
+<thead>
+<tr>
+<th>眼下的瓶颈</th>
+<th>可以先看哪类量化？</th>
+<th>还要检查什么？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>权重占用大，或反复读权重花的时间多</td>
+<td><strong>权重量化</strong>，压缩模型学到的参数。</td>
+<td>权重格式能否加载，线性层怎样读和算，输出质量怎样。</td>
+</tr>
+<tr>
+<td>推理中间数据读写多，或矩阵计算耗时大</td>
+<td><strong>激活量化或低精度计算</strong>，改变运行中张量的表示或计算路径。</td>
+<td>缩放开销、数值超出可表示范围时怎样处理、硬件和内核是否支持。</td>
+</tr>
+<tr>
+<td>长上下文或多请求把缓存撑满</td>
+<td><strong>KV Cache 量化</strong>，压缩已经算好的历史状态。</td>
+<td>追加和读取时是否要转换，以及长上下文回答是否仍然正确。</td>
+</tr>
+</tbody>
+</table>
+<p>常见简称里，<strong>W 是权重，A 是激活值</strong>。比如线性层
+<code>Y = X @ W</code> 中，<code>W</code> 是权重，<code>X</code>
+是送进该层的激活值。W8A8 表示权重和激活都使用 8 位表示，W4A8 就是权重 4
+位、激活 8 位。具体格式还要再看配置，比如 <strong>FP8 是 8
+位浮点格式，INT8 是 8 位整数格式</strong>。KV Cache
+用什么精度也要单独确认。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/quantized_deployment_zh.svg">按瓶颈选择量化对象的示意图</a></p>
+<h3 id="压小权重后长请求就一定能跑吗">7.1.2
+压小权重后，长请求就一定能跑吗？</h3>
+<p>用一组假设数字算一下。GPU 有 <strong>10 GiB</strong> 可用预算，权重占
+<strong>8 GiB</strong>，当前请求的 KV 和计算工作区合起来占 <strong>3
+GiB</strong>。一共需要 <strong>11
+GiB</strong>，超过了预算。如果量化后，权重连同保存缩放信息的额外数据共占
+<strong>5 GiB</strong>，总量就降到 <strong>8
+GiB</strong>，这时能容纳当前请求。</p>
+<p>接着让上下文变长。如果 KV 又增加 <strong>3 GiB</strong>，总量就回到
+<strong>11
+GiB</strong>。在这个例子里，省下的是一开始装权重的空间。<strong>每个新词元增加多少
+KV，仍由 KV 本身的表示决定。</strong>
+如果先撑满显存的是长上下文，就要另外检查缓存的增长速度。</p>
+<h3 id="权重激活和-kv-量化运行起来有什么区别">7.1.3 权重、激活和 KV
+量化，运行起来有什么区别？</h3>
+<p>先用一个简单例子看<strong>缩放</strong>。假设用 0.1 作为缩放系数，把
+0.23 除以 0.1，再四舍五入，得到整数 2。需要近似恢复时，算
+<code>2 × 0.1 = 0.2</code>。这样可以用低位宽数字存数据，用缩放系数解释它代表多大的数。误差来自取整等步骤。如果可用范围太窄，一些大数还会被裁到边界。<strong>校准</strong>就是用一批样本观察数值范围，再决定缩放系数或裁剪阈值。已有量化产物可以读取保存的缩放信息，动态方案则在运行时统计。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/25_Quantization_W8A16.ipynb">W8A16
+量化</a> · <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/52_Quantization_Calibration_and_Error.ipynb">量化校准、范围与裁剪</a></p>
+<ul>
+<li><strong>权重这一路</strong>从模型文件开始。先看目标加载器能否认出压缩后的参数和缩放信息，再看线性层是在支持的低精度内核上算，还是先把权重恢复成浮点数再算。后者也能省存储或常驻空间，但转换会花时间。</li>
+<li><strong>激活与计算这一路</strong>要看推理时实际发生了什么。缩放可以用校准时定好的值，也可以在运行中现算。有些内核把转换和矩阵计算合到一起，有些要分开做。还要区分<strong>输入精度</strong>和<strong>累加精度</strong>。例如，矩阵乘法里每次做完一小部分乘加，留下的部分和可以用比输入更高的精度保存。改变运行时计算配置时，可以直接检查运行中的张量和内核。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/53_Activation_Quantization_and_SmoothQuant.ipynb">SmoothQuant
+与整数 W8A8</a> · <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/41_FP8_Runtime_Low_Precision_Paths.ipynb">FP8
+执行路径</a></li>
+<li><strong>KV 这一路</strong>要跟着请求看。新词元不断追加
+KV，缓存除了保存压缩后的数据，还可能要存缩放信息。有些方案先保留最近若干位置的高精度
+KV，再压缩较旧的位置，这段<strong>高精度窗口</strong>也要算进显存。每步读历史时，还要看内核能否直接用压缩格式，或需要先恢复再计算。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/54_KV_Cache_Quantization_Strategies.ipynb">KV
+Cache 量化</a></li>
+</ul>
+<h3 id="矩阵算得更快为什么整步可能更慢">7.1.4
+矩阵算得更快，为什么整步可能更慢？</h3>
+<p>回到前面讲过的算子融合。假设浮点矩阵计算本来用 <strong>1
+ms</strong>，换成低精度计算后，矩阵这部分只用 <strong>0.6
+ms</strong>。要判断有没有省时间，还得把<strong>输入转换、缩放和输出处理</strong>等开销算进去。</p>
+<table>
+<thead>
+<tr>
+<th>执行方式</th>
+<th style="text-align: right;">矩阵计算</th>
+<th style="text-align: right;">新增处理</th>
+<th style="text-align: right;">完整调用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>浮点基线</td>
+<td style="text-align: right;">1 ms</td>
+<td style="text-align: right;">无</td>
+<td style="text-align: right;"><strong>1 ms</strong></td>
+</tr>
+<tr>
+<td>低精度计算，转换分开做</td>
+<td style="text-align: right;">0.6 ms</td>
+<td style="text-align: right;">0.5 ms</td>
+<td style="text-align: right;"><strong>1.1 ms</strong></td>
+</tr>
+<tr>
+<td>低精度计算，转换部分融合</td>
+<td style="text-align: right;">0.6 ms</td>
+<td style="text-align: right;">0.1 ms</td>
+<td style="text-align: right;"><strong>0.7 ms</strong></td>
+</tr>
+</tbody>
+</table>
+<p>这组数字是为了方便算账。能不能达到融合后的结果，还要看硬件、矩阵形状和内核。比如解码批次很小时，矩阵太小，即使确实走了低精度内核，延迟也可能降不下来。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/quantization_full_call_cost_zh.svg">完整调用的耗时对照图</a></p>
+<p>KV 量化也可以分两笔账算。假设原来历史 KV 占 <strong>4
+GiB</strong>。量化数据占 <strong>1
+GiB</strong>，缩放信息和高精度窗口另占 <strong>0.2 GiB</strong>，最后是
+<strong>1.2 GiB</strong>。再看时间，原来每步读取历史并做注意力要
+<strong>2 ms</strong>，量化后读取和计算用了 <strong>1.2
+ms</strong>，恢复缓存又用了 <strong>1 ms</strong>，加起来是 <strong>2.2
+ms</strong>。这个例子里，<strong>显存省下来了，每步却慢了 0.2
+ms</strong>。如果省出来的空间能支持目标上下文或更多并发，而且质量达标，就值得在实际负载下继续看整体吞吐和请求延迟。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/docs/public/topic_discussion/inference_optimization/kv_quantization_capacity_latency_zh.svg">KV
+容量与单步延迟的对照图</a></p>
+<h3 id="下载了量化模型怎样确认它真的按低精度在跑">7.1.5
+下载了量化模型，怎样确认它真的按低精度在跑？</h3>
+<p>部署时，可以沿着「生成量化权重 → 读取文件 →
+选择内核」的顺序检查。<strong>GPTQ、AWQ</strong>
+是生成量化权重的方法。<strong>GGUF</strong>
+是存放权重和元数据的文件格式。<strong>加载器</strong>负责识别文件、读出参数和相关信息。真正跑起来以后，由<strong>执行后端</strong>根据硬件、格式和矩阵形状选择计算内核。</p>
+<p>所以，可以先确认量化文件有多大、加载后权重占多少显存，再看设备实际走了哪条计算路径。预期的低精度内核如果用不了，后端可能切换到其他能用的路径，这叫<strong>执行回退</strong>。比如它可能先把权重恢复成浮点，再走普通矩阵乘法。是否发生了这件事，要结合内核名称、日志和性能记录核对。</p>
+<p>如果拿到的是一份量化权重目录，可以先核对模型身份、文件与格式，做质量检查并尝试在目标后端加载。接着用相同输入对照浮点与量化执行，最后加上并发做服务端测量。如果改的是运行时精度或
+KV 配置，就在支持该功能的后端上保留浮点基线，对照两份运行配置。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/82_Quantization_Artifact_Evaluation_Project.ipynb">量化产物评估</a>
+· <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/67_Quantized_Inference_and_Deployment.ipynb">量化推理与部署</a>
+· <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/83_Quantized_Serving_Profile_Benchmark.ipynb">量化服务
+Profile 基准</a></p>
+<h3 id="变小变快之后怎么确认结果还能用">7.1.6
+变小、变快之后，怎么确认结果还能用？</h3>
+<p>用同一模型的浮点路径做基线，固定请求、到达方式、采样设置和停止规则，再对照量化路径。可以先用相同输入比较输出张量，或者检查
+<strong>logits</strong>，也就是模型给词表里各个候选词元打出的原始预测分数。这样能帮助定位某一层或某一步是不是出现了很大的数值误差。<strong>任务能不能用，要用实际输出再检查一遍。</strong></p>
+<p>比如，长文档问答要看模型能不能用到前文很远处的信息。要求输出 JSON
+时，要检查格式、字段和值是否正确。用模型调用工具时，要核对工具参数。还要记录<strong>实际输出长度、停止原因和是否出现异常重复</strong>。如果量化后回答更早结束，请求总时间可能只是因为少生成了一段。把输出长度和正确性与耗时一起看，才知道实际发生了什么。</p>
+<table>
+
+<thead>
+<tr>
+<th>检查哪一层？</th>
+<th>主要看什么？</th>
+<th>有问题时查哪里？</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>表示与输入</td>
+<td>权重的模型版本、文件和格式，运行配置的精度和缩放方式，KV
+的格式与元数据。</td>
+<td>先核对来源、加载器和格式兼容性。</td>
+</tr>
+<tr>
+<td>设备执行</td>
+<td>实际张量精度、内核名称、回退日志和转换耗时。</td>
+<td>找出在哪一层发生了转换或回退，再算完整调用的耗时。</td>
+</tr>
+<tr>
+<td>数值与生成</td>
+<td>是否出现无穷大或 NaN、误差多大、输出有多长、为什么停止。</td>
+<td>定位出问题的输入或层，检查是否需要调整校准、范围或位宽。</td>
+</tr>
+<tr>
+<td>任务与服务</td>
+<td>任务正确性、延迟、吞吐、长尾延迟和显存。</td>
+<td>按事先定好的质量和性能要求，判断采用、调整还是放弃。</td>
+</tr>
+</tbody>
+</table>
+<p>如果还在选校准方法和位宽，可以接着看量化专题。如果要判断某个配置能不能上线，就把任务质量和实际请求指标一起放进配对实验。<a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/quantization_compression/intro.md">量化与压缩</a>
+· <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/inference_optimization/07_benchmark_and_decision.md">基准与决策</a></p>
 <h2 id="教程作业打卡-5">7.2 教程作业打卡</h2>
+<p>https://github.com/datawhalechina/hugging-infra/issues/366</p>
+<h3 id="最小打卡-5">7.2.1 最小打卡</h3>
+<p>建立分支地图，尽量结合 Task 3 里自己学到的 KV 量化知识</p>
+<p>（1）填写下面的分支与衔接表，每格写 1～2 句即可。</p>
+<table>
+
+<thead>
+<tr>
+<th style="text-align: left;">对象或手段</th>
+<th style="text-align: left;">主要瓶颈／主要减少什么</th>
+<th style="text-align: left;">不能替代什么</th>
+<th style="text-align: left;">至少一个验证指标或直接证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">权重量化</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">激活与计算低精度</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">分页分配与生命周期管理</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">Prefix Cache 前缀复用</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">KV Cache 量化</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+</tr>
+</tbody>
+</table>
+<p>再回答：为什么“文件更小”“前缀已命中”和“KV
+位宽已降低”，都不能单独证明服务中的 Decode 一定变快？</p>
+<hr />
+<p>（2）完成 <a
+target="_blank" rel="noopener" href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/54_KV_Cache_Quantization_Strategies.ipynb">Part
+02 · 54 KV Cache 量化</a>的 <strong>Step 4 CPU
+基础练习</strong>，提交测试通过截图。此前已经完成过该练习的，可以复用截图，但需重新完成下面的组合分析。</p>
+<p>结合代码或实验记录，简要说明：</p>
+<p>（2.1）教学实现中 K、V 分别沿哪个维度统计范围？两者的 scale
+形状是什么？ （2.2）高精度残留窗口满后，哪些旧状态被转存？下一次
+Attention 怎样按原顺序读取完整历史？
+（2.3）理论打包字节与实际状态字节为什么可能不同？为什么缓存变小仍可能不加速？</p>
+<hr />
+<p>（3）组合场景判断（200～300 字或等价条目）：</p>
+<p>请求 A、B
+使用同一模型、分词器、适配器和位置配置，且具有相同的文本前缀。A 以 FP16
+KV 完成 Prefill，留下前缀块 P0、P1。随后服务将默认 KV 表示切换为 INT8；B
+到达时，监控报告直接命中并复用 A 的 P0、P1。A 结束后，P0、P1
+的引用计数降为 0 并被立即回收；此时 B 仍在 Decode，监控继续报告 B
+每步读取 P0、P1，且没有换入、重算或重新分配。团队据此认为，B
+已经安全复用了低精度前缀，只要扩大并发，就能同时保持现有命中、降低峰值显存并改善
+TPOT。</p>
+<p>请写清：扩大并发前还要核对哪些命中与容量证据？至少比较哪三项指标或直接证据？出现什么结果时，你会认为值得继续复测，什么情况下应先暂停并补证？</p>
 <h1 id="task6">8、Task6·</h1>
 <h2 id="重点内容-6">8.1 重点内容</h2>
 <h2 id="教程作业打卡-6">8.2 教程作业打卡</h2>
